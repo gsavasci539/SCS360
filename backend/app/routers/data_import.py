@@ -15,6 +15,8 @@ from app.infrastructure.storage.tabular_import import read_tabular_import
 
 router = APIRouter(prefix="/api/import", tags=["Import"],
     dependencies=[Depends(require_assigned_branch)])
+_CARD_ROW_ERROR = "Kart kaydı doğrulanamadı veya işlenemedi"
+_CARD_DUPLICATE_ERROR = "Kart numarası zaten kullanımda"
 
 
 async def parse_excel_file(file: UploadFile, *, student_roster: bool = False) -> list[dict]:
@@ -163,11 +165,6 @@ async def import_rfid_cards(
             
             card_number = row.get("card_number")
             
-            # Check if card number already exists
-            if await repo.card_number_exists(card_number, organization_id=org_id):
-                errors.append(f"Satır {idx}: Kart numarası {card_number} zaten kullanımda")
-                continue
-            
             # Determine card type and holder name
             card_type_str = row.get("card_type", "").upper()
             if card_type_str not in ["STUDENT", "STAFF"]:
@@ -176,21 +173,24 @@ async def import_rfid_cards(
             
             holder_name = "Öğrenci" if card_type_str == "STUDENT" else "Personel"
             
-            # Create card in database
-            card = await repo.create(
-                card_number=card_number,
-                card_type=card_type_str,
-                holder_id=row.get("holder_id"),
-                holder_name=holder_name,
-                organization_id=org_id,
-                branch_id=branch_id,
-                issue_date=school_today(),
-                status="ACTIVE"
-            )
-            
-            imported.append(card_to_dict(card))
-        except Exception as e:
-            errors.append(f"Satır {idx}: {str(e)}")
+            async with db.begin_nested():
+                if await repo.card_number_exists(card_number, organization_id=org_id):
+                    errors.append(f"Satır {idx}: {_CARD_DUPLICATE_ERROR}")
+                    continue
+                card = await repo.create(
+                    card_number=card_number,
+                    card_type=card_type_str,
+                    holder_id=row.get("holder_id"),
+                    holder_name=holder_name,
+                    organization_id=org_id,
+                    branch_id=branch_id,
+                    issue_date=school_today(),
+                    status="ACTIVE",
+                )
+                saved = card_to_dict(card)
+            imported.append(saved)
+        except Exception:
+            errors.append(f"Satır {idx}: {_CARD_ROW_ERROR}")
     
     await db.commit()
     
@@ -244,34 +244,32 @@ async def import_card_numbers(
             
             card_number = row.get("card_number")
             
-            # Check if card number already exists
-            if await repo.card_number_exists(card_number, organization_id=org_id):
-                errors.append(f"Satır {idx}: Kart numarası {card_number} zaten kullanımda")
-                continue
-            
             # Parse purchased date if provided
             purchased_date = None
             if row.get("purchased_date"):
                 try:
                     purchased_date = datetime.strptime(str(row.get("purchased_date")), "%Y-%m-%d").date()
-                except:
+                except ValueError:
                     errors.append(f"Satır {idx}: Satın alma tarihi formatı hatalı (YYYY-MM-DD olmalıdır)")
                     continue
             
-            # Create card number in database
-            card = await repo.create(
-                card_number=card_number,
-                organization_id=org_id,
-                branch_id=branch_id,
-                status="AVAILABLE",
-                notes=row.get("notes"),
-                purchased_date=purchased_date,
-                supplier=row.get("supplier")
-            )
-            
-            imported.append(card_number_to_dict(card))
-        except Exception as e:
-            errors.append(f"Satır {idx}: {str(e)}")
+            async with db.begin_nested():
+                if await repo.card_number_exists(card_number, organization_id=org_id):
+                    errors.append(f"Satır {idx}: {_CARD_DUPLICATE_ERROR}")
+                    continue
+                card = await repo.create(
+                    card_number=card_number,
+                    organization_id=org_id,
+                    branch_id=branch_id,
+                    status="AVAILABLE",
+                    notes=row.get("notes"),
+                    purchased_date=purchased_date,
+                    supplier=row.get("supplier"),
+                )
+                saved = card_number_to_dict(card)
+            imported.append(saved)
+        except Exception:
+            errors.append(f"Satır {idx}: {_CARD_ROW_ERROR}")
     
     await db.commit()
     
