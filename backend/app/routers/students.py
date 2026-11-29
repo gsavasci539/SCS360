@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from datetime import UTC, datetime
-from zipfile import BadZipFile, ZipFile
 from typing import Optional
 from uuid import UUID
 from pydantic import BaseModel, Field
@@ -18,6 +17,7 @@ from app.core.tenant import TenantContext
 from app.infrastructure.models.models import Branch, ClassRoom, GenderType, Student, StudentStatus
 from app.core.student_access import accessible_student_ids, require_student_access
 from app.core.tenant_guard import scope_filters
+from app.infrastructure.storage.tabular_import import read_tabular_import
 
 router = APIRouter(prefix="/api/students", tags=["Students"])
 
@@ -150,12 +150,6 @@ async def delete_student(
 
 # ==================== Excel Import/Export Endpoints ====================
 
-_EXCEL_STUDENT_HEALTH_HEADERS = {
-    "allergy", "allergies", "blood_group", "blood_type", "health_notes",
-    "alerji", "alerjiler", "kan_grubu", "sağlik_notu", "sağlik_notlari",
-}
-
-
 @router.post("/import-excel")
 @require_permission("students.import")
 async def import_students_excel(
@@ -165,60 +159,14 @@ async def import_students_excel(
 ):
     """Import general student roster data from Excel."""
     import pandas as pd
-    import io
 
     from app.application.services.import_service import required
 
     if not tenant.organization_id:
         raise HTTPException(status_code=403, detail="Önce kurum çalışma alanı seçilmelidir")
     
-    # Validate file type
-    filename = (file.filename or "").lower()
-    if not filename.endswith((".xlsx", ".xls")):
-        raise HTTPException(status_code=400, detail="Sadece Excel dosyaları (.xlsx, .xls) yüklenebilir")
-    modern_workbook = filename.endswith(".xlsx")
-    
     try:
-        from app.core.config import get_settings
-
-        max_upload_size = get_settings().max_upload_size_bytes
-        contents = await file.read(max_upload_size + 1)
-        if len(contents) > max_upload_size:
-            raise HTTPException(status_code=413, detail="İçe aktarma dosyası boyut sınırını aşıyor")
-        if modern_workbook:
-            try:
-                with ZipFile(io.BytesIO(contents)) as workbook:
-                    members = workbook.infolist()
-                    expanded_size = sum(member.file_size for member in members)
-                    if len(members) > 1024 or expanded_size > 64 * 1024 * 1024:
-                        raise HTTPException(status_code=413, detail="Excel arşivi işleme sınırını aşıyor")
-            except HTTPException:
-                raise
-            except (BadZipFile, OSError, ValueError):
-                raise HTTPException(status_code=400, detail="Excel dosyası okunamadı") from None
-        try:
-            df = pd.read_excel(
-                io.BytesIO(contents),
-                engine="openpyxl" if modern_workbook else "xlrd",
-                dtype=str,
-                keep_default_na=False,
-                nrows=5001,
-            )
-        except Exception as exc:
-            import logging
-            logging.getLogger(__name__).warning(
-                "student_excel_parse_failed exception_type=%s", type(exc).__name__
-            )
-            raise HTTPException(status_code=400, detail="Excel dosyası okunamadı") from None
-
-        if len(df) > 5000:
-            raise HTTPException(status_code=413, detail="Bir dosyada en fazla 5000 satır içe aktarılabilir")
-        normalized_headers = {
-            "_".join(str(column).casefold().replace("ı", "i").replace("-", " ").split())
-            for column in df.columns
-        }
-        if normalized_headers & _EXCEL_STUDENT_HEALTH_HEADERS:
-            raise HTTPException(status_code=400, detail="Öğrenci Excel dosyası sağlık bilgisi sütunları içeremez.")
+        df = await read_tabular_import(file, formats=("xlsx", "xls"), student_roster=True)
         
         # Validate required columns
         required_columns = ['student_number', 'first_name', 'last_name', 'class_id']

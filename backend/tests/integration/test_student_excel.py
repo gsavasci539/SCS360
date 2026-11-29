@@ -5,6 +5,7 @@ from openpyxl import Workbook, load_workbook
 from sqlalchemy import select
 
 from app.infrastructure.models.models import Branch, ClassRoom, GenderType, Permission, Role, Student, User
+from app.infrastructure.storage import tabular_import
 from test_material_files import headers, materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
 
@@ -97,7 +98,7 @@ async def test_student_excel_imports_scoped_roster_and_refuses_health_columns(ma
             (rejected_number, *accepted_row[1:], "Synthetic private health note"),
         ]))
         assert rejected.status_code == 400
-        assert rejected.json()["detail"] == "Öğrenci Excel dosyası sağlık bilgisi sütunları içeremez."
+        assert rejected.json()["detail"] == "Öğrenci içe aktarma dosyası sağlık bilgisi sütunları içeremez."
         assert "Synthetic private health note" not in rejected.text
 
     response = await client.post(url, files=payload, headers=authorization)
@@ -113,3 +114,64 @@ async def test_student_excel_imports_scoped_roster_and_refuses_health_columns(ma
     assert students["00012"].gender is GenderType.FEMALE
     assert all(student.organization_id == org_id and student.branch_id == branch_id and student.class_id == class_id
         and student.created_by == importer.id and student.health_notes is None for student in imported)
+
+
+async def test_shared_student_import_accepts_csv_and_xlsx_with_common_limits(materials_client, monkeypatch):
+    client, sessions, data = materials_client
+    org_id = data["org"].id
+    branch_id, class_id = str(data["branch"].id), str(data["classroom"].id)
+    async with sessions() as db:
+        role = Role(name="Roster importer", slug="staff", organization_id=org_id, permissions=[
+            Permission(code=code, name=code, module="students") for code in ("students.write", "students.import")
+        ])
+        importer = User(first_name="Roster", last_name="Importer", email="shared-import@test.invalid",
+            password_hash="unused", organization_id=org_id, branches=[await db.get(Branch, data["branch"].id)], roles=[role])
+        db.add(importer)
+        await db.commit()
+
+    shared_url, legacy_url = "/api/import/students", "/api/students/import-excel"
+    auth = headers(importer)
+    columns = ("student_number", "first_name", "last_name", "class_id", "branch_id")
+
+    def csv_upload(csv_columns, rows):
+        contents = "\n".join(",".join(row) for row in (csv_columns, *rows))
+        return {"file": ("template.csv", contents.encode("utf-8-sig"), "text/csv")}
+
+    csv_row = ("00021", "Temel", "Kayıt", class_id, branch_id)
+    xlsx_row = ("00022", "Temel", "Liste", class_id, branch_id)
+    for file in (csv_upload(columns, [csv_row]), excel_upload(columns, [xlsx_row])):
+        result = await client.post(shared_url, headers=auth, files=file)
+        assert result.status_code == 200
+        assert result.json()["data"]["imported"] == 1
+        assert result.json()["data"]["errors"] == []
+
+    limited_row = ("00023", "Sınır", "Kaydı", class_id, branch_id)
+    health_columns = (*columns, "health_notes")
+    health_rows = [(*limited_row, "Synthetic private health note")]
+    for file in (csv_upload(health_columns, health_rows), excel_upload(health_columns, health_rows)):
+        rejected = await client.post(shared_url, headers=auth, files=file)
+        assert rejected.status_code == 400
+        assert "sağlık bilgisi" in rejected.json()["detail"]
+        assert "Synthetic private health note" not in rejected.text
+
+    with monkeypatch.context() as limits:
+        limits.setattr(tabular_import, "MAX_IMPORT_ROWS", 1)
+        rejected = await client.post(shared_url, headers=auth, files=csv_upload(columns, [limited_row, xlsx_row]))
+        assert rejected.status_code == 413
+        assert "en fazla 1 satır" in rejected.json()["detail"]
+
+    with monkeypatch.context() as limits:
+        limits.setattr(tabular_import, "MAX_XLSX_MEMBERS", 1)
+        rejected = await client.post(shared_url, headers=auth, files=excel_upload(columns, [limited_row]))
+        assert rejected.status_code == 413
+        assert "Excel arşivi" in rejected.json()["detail"]
+
+    with monkeypatch.context() as limits:
+        limits.setattr(tabular_import, "MAX_XLSX_EXPANDED_BYTES", 1)
+        rejected = await client.post(legacy_url, headers=auth, files=excel_upload(columns, [limited_row]))
+        assert rejected.status_code == 413
+        assert "Excel arşivi" in rejected.json()["detail"]
+
+    async with sessions() as db:
+        numbers = (await db.scalars(select(Student.student_number).where(Student.student_number.is_not(None)))).all()
+    assert set(numbers) == {"00021", "00022"}

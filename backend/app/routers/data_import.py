@@ -1,10 +1,7 @@
 from app.core.dates import school_today
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import Optional
 from datetime import datetime
-import pandas as pd
-import io
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
@@ -14,51 +11,20 @@ from app.domain.entities.user import User
 from app.core.tenant import TenantContext
 
 from app.core.branch_scope import require_assigned_branch
+from app.infrastructure.storage.tabular_import import read_tabular_import
 
 router = APIRouter(prefix="/api/import", tags=["Import"],
     dependencies=[Depends(require_assigned_branch)])
 
 
-async def parse_excel_file(file: UploadFile) -> list[dict]:
-    """Parse Excel file and return data as list of dictionaries"""
-    try:
-        from app.core.config import get_settings
-        limit = get_settings().max_upload_size_bytes
-        contents = await file.read(limit + 1)
-        if len(contents) > limit:
-            raise HTTPException(status_code=413, detail="İçe aktarma dosyası boyut sınırını aşıyor")
-        
-        # Try to read as Excel
-        try:
-            df = pd.read_excel(io.BytesIO(contents), engine="openpyxl", dtype=str)
-        except Exception:
-            # Fallback to CSV if Excel fails
-            df = pd.read_csv(io.BytesIO(contents), dtype=str)
-        
-        # Convert to list of dictionaries
-        data = df.to_dict("records")
-        if len(data) > 5000:
-            raise HTTPException(status_code=413, detail="Bir dosyada en fazla 5000 satır içe aktarılabilir")
-        
-        # Clean up None values
-        cleaned_data = []
-        for row in data:
-            cleaned_row = {}
-            for key, value in row.items():
-                if pd.notna(value):
-                    cleaned_row[str(key)] = value
-            if cleaned_row:
-                cleaned_data.append(cleaned_row)
-        
-        return cleaned_data
-    except HTTPException:
-        raise
-    except Exception as exc:
-        import logging
-        logging.getLogger(__name__).warning(
-            "import_file_parse_failed exception_type=%s", type(exc).__name__
-        )
-        raise HTTPException(status_code=400, detail="İçe aktarma dosyası okunamadı") from None
+async def parse_excel_file(file: UploadFile, *, student_roster: bool = False) -> list[dict]:
+    table = await read_tabular_import(file, student_roster=student_roster)
+    cleaned_data = []
+    for row in table.to_dict("records"):
+        cleaned_row = {str(key): value for key, value in row.items() if value != ""}
+        if cleaned_row:
+            cleaned_data.append(cleaned_row)
+    return cleaned_data
 
 
 @router.post("/students")
@@ -69,7 +35,7 @@ async def import_students(
     tenant: TenantContext = Depends(PermissionChecker("student.write"))
 ):
     from app.application.services.import_service import import_rows
-    data = await parse_excel_file(file)
+    data = await parse_excel_file(file, student_roster=True)
     result = await import_rows(db, tenant, "students", data)
     return success_response(result, f"{result['imported']} kayıt içe aktarıldı")
 
