@@ -1422,3 +1422,11 @@ Uygulama router'larında çağrısı bulunmayan eski `PDFService.generate_invoic
 - Öğrenci Excel import `0d54944d5bfca6e783cfb9d8e6bff90c0d8bd6a3`. Bilinen sağlık başlıkları kayıt yazılmadan reddedilir. Geçerli XLSX satırları öğrenci numarasındaki baştaki sıfırları korur. Satır bazlı hata ve şube kapsamı için hedefli SQLite API testi 1 PASS.
 - Sıkı API CSP `44581e9587475362628503e44408cd59d46f6c15` ve security.txt yönlendirmesi `822e94803235e02e6380e9d1ce072546ab4b8e4e`. Nginx kaynak kontrolleri 6 PASS. Nginx 1.30.8 Windows ile iki yapılandırmanın sözdizimi ve loopback HTTP davranışı geçti. Testte geçici web kökü ve taklit backend kullanıldı. API 200/404, SPA, health/ready ve security.txt için 404 ile dosya varken düz metin 200 doğrulandı.
 - Sıradaki iç iş eski XLS sözleşmesini karara bağlamak. Üretim bağımlılık listesinde XLS okuyucu yok. İzole PostgreSQL ile Excel kapsamı, Linux container ve canlı TLS/başlık doğrulaması açık. security.txt yayını için izlenen ve onaylı iletişim adresi gerekiyor. TCKN saklama ve silme, aktarım dayanağı, şifreli yedekten geri dönüş ve KVKK işletme kabulü açık.
+
+### 29 Kasım 2026 — Ortak dosya içe aktarma sınırları ve Web sonucu (WIP)
+
+`b9fc721e725bc0ac26f9da18ff213e55cee45296` ortak içe aktarmada CSV ve XLSX okuyucularını ayırır. Dosya boyutu, 5.000 satır, XLSX arşiv üyesi ve açılmış boyut sınırları uygulanır. İki öğrenci girişinde bilinen sağlık sütunları reddedilir. Geçici SQLite API testleri 2 PASS. Eski XLS ve PostgreSQL doğrulanmadı.
+
+`fd11f14cf2969f0933accbd6143ba223b5d7fa18` Web içe aktarmada API kayıt ve hata sayısını gösterir, CSV şablonunda API anahtarlarını kullanır ve öğrenci şablonundan işlenmeyen adres, telefon ve e-posta alanlarını kaldırır. Vitest 3 PASS. Tam TypeScript kontrolü değişiklik kapsamı dışındaki OperationPages, SettingsPage, TutoringPage ve mevcut test dosyalarındaki hatalar nedeniyle geçmedi.
+
+Sıradaki iç güvenlik işi RFID ve kart no içe aktarmalarında ham işlem hatalarının yanıta taşınmasını önlemek ve geçici veriyle kontrol etmek. Linux container ve canlı edge, onaylı security.txt iletişim kanalı, TCKN veri yaşam döngüsü ve KVKK işletme kabulü açık.

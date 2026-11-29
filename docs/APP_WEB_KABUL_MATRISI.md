@@ -679,3 +679,7 @@ Kullanılmayan legacy invoice PDF helper'ı `organization_data.tax_number` alan�
 | --- | --- | --- |
 | Öğrenci Excel export ve import | İzole SQLite API ile ihracat ve XLSX içe aktarma 2 PASS. Sağlık alanları export dışında. Bilinen sağlık sütunlu import dosyası kayıt yazılmadan 400 alıyor. | Eski XLS ve PostgreSQL |
 | API CSP ve security.txt | Kaynak 6 PASS. İki Nginx yapılandırması Windows loopback HTTP'de tek API CSP ve security.txt için dosya yokken 404, varken metin 200 sağladı. | Linux container, dış TLS ve başlıklar, onaylı güvenlik iletişim kanalı |
+
+### Güvenlik WIP — Öğrenci içe aktarma sözleşmesi (29.11.2026)
+
+Ortak CSV/XLSX sınırları ve sağlık sütunu retleri geçici SQLite API üzerinde 2 PASS. Web seçici XLSX ve CSV kabul eder, şablon API anahtarlarını kullanır ve kısmi veya boş içe aktarmayı tam başarı olarak göstermez. Vitest 3 PASS. Tam TypeScript, PostgreSQL ve eski XLS kabulü açık.

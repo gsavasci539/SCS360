@@ -372,3 +372,7 @@ FastAPI `SecurityHeadersMiddleware` şimdi `/api/` yanıtlarına ve CSRF reddi y
 Web ve giriş Nginx yapılandırmaları API için ayrı CSP üretir. `/.well-known/security.txt` özel konumu, dosya yoksa 404 döndürür ve varsa düz metin sunar. Altı kaynak kontrolü ve Nginx 1.30.8 ile yerel loopback HTTP kontrolleri geçti. Linux container, canlı TLS ve onaylı güvenlik iletişimi açık.
 
 TCKN için işlem başına veri ihtiyacını ve daha az veri kullanan seçenekleri belirleme referansı [KVKK Kurumu T.C. kimlik numaraları rehberi](https://www.kvkk.gov.tr/Icerik/7798/Turkiye-Cumhuriyeti-Kimlik-Numaralarinin-Islenmesi-Hakkinda-Rehber). TCKN kullanım amaçları, hukuki dayanaklar, saklama ve silme, sağlayıcıyla aktarım ve şifreli yedek geri yükleme kabulü açık.
+
+## 29 Kasım 2026 — Ortak CSV/XLSX ayrıştırma ve Web sonuçları (WIP)
+
+Ortak içe aktarma yolu uzantıya göre okuyucu seçer, satır ve arşiv sınırlarını uygular. Öğrenci kayıtlarında bilinen sağlık sütunları kayıt öncesinde reddedilir. Web bileşeni ham satır hata içeriği yerine kayıt ve hata sayılarını gösterir. Öğrenci şablonu API'nin işlediği alanlarla sınırlıdır. Hedefli kontroller iki geçici SQLite API testi ve üç Vitest testi olarak geçti. PostgreSQL, eski XLS ve tam TypeScript kabulü açık.
