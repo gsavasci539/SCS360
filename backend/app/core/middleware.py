@@ -30,6 +30,12 @@ def redact_tckn(value):
     return value
 
 
+def _log_route(request: Request) -> str:
+    # A path can contain identifiers or other user-supplied values. Keep the
+    # registered route pattern so logs can identify the operation safely.
+    return getattr(request.scope.get("route"), "path", None) or "[unmatched]"
+
+
 def setup_logging() -> None:
     structlog.configure(
         processors=[
@@ -58,7 +64,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             "request_completed",
             request_id=request_id,
             method=request.method,
-            path=request.url.path,
+            path=_log_route(request),
             status=response.status_code,
             duration_ms=duration,
         )
@@ -133,7 +139,12 @@ async def http_exception_handler(request: Request, exc) -> Response:
 
 async def request_validation_handler(request: Request, exc) -> Response:
     from fastapi.responses import JSONResponse
-    errors = [{"loc": list(error["loc"]), "msg": redact_tckn(error["msg"]), "type": error["type"]} for error in exc.errors()]
+    errors = []
+    for error in exc.errors():
+        location = list(error["loc"])
+        if error["type"] == "extra_forbidden":
+            location = location[:-1]
+        errors.append({"loc": redact_tckn(location), "msg": redact_tckn(error["msg"]), "type": error["type"]})
     return JSONResponse(status_code=422, content={
         **error_response("Gönderilen bilgileri kontrol edin", errors), "detail": errors,
         "request_id": getattr(request.state, "request_id", None),
@@ -147,13 +158,13 @@ async def generic_exception_handler(request: Request, exc: Exception) -> Respons
     logger = structlog.get_logger()
     request_id = getattr(request.state, "request_id", None)
     if isinstance(exc, MultipleResultsFound):
-        logger.warning("ambiguous_database_record", path=request.url.path, request_id=request_id)
+        logger.warning("ambiguous_database_record", path=_log_route(request), request_id=request_id)
         return JSONResponse(status_code=409, content={
             **error_response("Birden fazla eski kayıt aynı kimlikle eşleşiyor; veri eşleştirmesi gerekli"), "request_id": request_id,
         }, headers={"X-Request-ID": request_id} if request_id else None)
     # Exception strings and tracebacks can contain SQL parameters or provider
     # payload fragments (including identity data). Keep production logs opaque.
-    logger.error("unhandled_exception", error_type=type(exc).__name__, path=request.url.path, request_id=request_id)
+    logger.error("unhandled_exception", error_type=type(exc).__name__, path=_log_route(request), request_id=request_id)
     return JSONResponse(status_code=500, content={
         **error_response("Beklenmeyen bir hata oluştu"), "request_id": request_id,
     }, headers={"X-Request-ID": request_id} if request_id else None)

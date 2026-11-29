@@ -92,3 +92,52 @@ async def test_actual_application_handlers_treat_ambiguous_identifiers_as_http_c
     assert response.status_code == 409
     assert response.json()["request_id"] == response.headers["x-request-id"]
     assert "sensitive database" not in response.text
+
+
+async def test_application_request_log_uses_route_patterns_instead_of_path_values(caplog):
+    import logging
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+    from app.core.middleware import RequestLoggingMiddleware
+
+    probe = FastAPI()
+    probe.add_middleware(RequestLoggingMiddleware)
+
+    @probe.get("/records/{record_id}")
+    async def record(record_id: str):
+        return {"found": bool(record_id)}
+
+    with caplog.at_level(logging.INFO):
+        async with AsyncClient(transport=ASGITransport(app=probe), base_url="http://test") as client:
+            assert (await client.get("/records/synthetic-private-path")).status_code == 200
+            assert (await client.get("/no-match/synthetic-private-path")).status_code == 404
+    entries = [entry.getMessage() for entry in caplog.records if "request_completed" in entry.getMessage()]
+    assert len(entries) == 2
+    assert any("/records/{record_id}" in entry for entry in entries)
+    assert any("[unmatched]" in entry for entry in entries)
+    assert all("synthetic-private-path" not in entry for entry in entries)
+
+
+async def test_application_validation_response_hides_unknown_field_names():
+    from fastapi import FastAPI
+    from fastapi.exceptions import RequestValidationError
+    from httpx import ASGITransport, AsyncClient
+    from pydantic import BaseModel, ConfigDict
+    from app.core.middleware import request_validation_handler
+
+    class Payload(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        name: str
+
+    probe = FastAPI(exception_handlers={RequestValidationError: request_validation_handler})
+
+    @probe.post("/validate")
+    async def validate(payload: Payload):
+        return {"name": payload.name}
+
+    async with AsyncClient(transport=ASGITransport(app=probe), base_url="http://test") as client:
+        response = await client.post("/validate", json={"name": "Example", "private-key@example.invalid": "private input"})
+    assert response.status_code == 422
+    assert response.json()["detail"] == [{"loc": ["body"], "msg": "Extra inputs are not permitted", "type": "extra_forbidden"}]
+    assert "private-key@example.invalid" not in response.text
+    assert "private input" not in response.text
