@@ -667,3 +667,8 @@ Kurum vergi/kimlik numarası API reveal'u her defasında mevcut parolayı doğru
 ### Güvenlik WIP — API CSP header regresyonu (27.11.2026)
 
 API başarı ve CSRF ret yanıtlarında içerik çalıştırmayan CSP’yi doğrulayan hedefli testler **2/2 PASS**. Yalnız uygulama middleware’i kabul edildi; Nginx/container ve canlı yanıt doğrulanmadı.
+
+
+### Güvenlik WIP — PDF yardımcısında TCKN veri minimizasyonu (27.11.2026)
+
+Kullanılmayan legacy invoice PDF helper'ı `organization_data.tax_number` alanını artık otomatik yazdırmıyor. Sentetik, bellek içi PDF kontrolü **1 PASS**; gerçek API/DB/provider yok ve helper kayıtlı route tarafından çağrılmıyor. Bu belge/receipt kabulü değildir.

@@ -1407,3 +1407,10 @@ Kurum TCKN/VKN reveal isteği, owner/platform yetkisi ve 5/dk sınırına ek ola
 ### 27 Kasım 2026 — API CSP regresyon kabulü (WIP)
 
 Başarılı API yanıtında ve cookie-CSRF reddinde `Content-Security-Policy` değerini doğrulayan hedefli backend kontrolleri **2 PASS**. Geçici test istemcisi; canlı Nginx/container, TLS veya alan adı kullanılmadı. WIP; public edge header ve KVKK kabulü açık.
+
+
+### 27 Kasım 2026 — Eski PDF yardımcısında TCKN varsayılanı kapalı (WIP)
+
+Uygulama router'larında çağrısı bulunmayan eski `PDFService.generate_invoice`, kuruma ait genel sözlükten `tax_number` değerini koşulsuz yazdırıyordu. Bu çıktı kaldırıldı; gerçek/resmî belge gereksinimi kararı olmadan belgeye eklenmez. Bellek içi sentetik PDF regresyonu **1 PASS**. Route, canlı veri, DB ve provider kullanılmadı; gerçek belge gereksinimi/amaç/dayanak ile KVKK kabulü açık.
+
+29 Kasım 2026: PDF metnini yazım öncesinde gözlemleyen test 1 PASS. Kod ve test SHA `2c56903ad62c9c6ef2f30f2e86cc36d84026aae7`. Sıradaki iç iş: kayıtlı API uçlarında öğrenci kimliği ve sağlık verisi çıktılarının rol, kurum ve şube kapsamını gözden geçirmek.

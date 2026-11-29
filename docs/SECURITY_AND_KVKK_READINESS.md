@@ -359,3 +359,8 @@ FastAPI `SecurityHeadersMiddleware` şimdi `/api/` yanıtlarına ve CSRF reddi y
 ## 27 Kasım 2026 — API CSP regresyon testleri (WIP)
 
 `test_security_hardening.py` içindeki başarı yanıtı ve cookie-CSRF ret kontrolleri artık CSP header değerini doğrular; hedefli çalıştırma **2 PASS**. Test istemcisi geçici/in-process olup frontend Nginx, public ingress, TLS veya canlı alan adını doğrulamaz. Canlı tarayıcı başlıkları, security.txt iletişim kaydı, KVKK/operasyon ve bağımsız güvenlik kabulü açık.
+
+
+## 27 Kasım 2026 — Legacy invoice PDF TCKN varsayılanı (WIP)
+
+`PDFService.generate_invoice` içinde genel kurum sözlüğünden TCKN/VKN yazan satır kaldırıldı; sahte/denetimsiz bağlamla belgeye eklenmez. Hedefli bellek içi sentetik PDF testi **1 PASS**. Kaynak taramasında bu helper için kayıtlı API çağrısı bulunmadı. Gerçek e-belge/fiş gerekliliği, ilgili hukuki amaç ve onaylı audited akış belirlenmeden kimlik numarası tekrar eklenmemelidir. Canlı belge/provider/KVKK kabulü yapılmadı.
