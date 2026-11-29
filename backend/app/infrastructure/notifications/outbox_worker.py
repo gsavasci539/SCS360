@@ -61,6 +61,9 @@ async def process_pending_jobs(session_factory=None, delivery=None):
                     NotificationStatus.SENT, NotificationStatus.CANCELLED} for recipient in job.recipients)
                 if all_sent:
                     job.status, job.processed_at = NotificationStatus.SENT, datetime.now(UTC)
+                    if job.reference_type == "PASSWORD_RESET":
+                        # The reset link contains a bearer secret needed only for delivery.
+                        job.body = ""
                 else:
                     job.retry_count += 1
                     job.status = NotificationStatus.FAILED if not job.recipients or job.retry_count >= job.max_retries else NotificationStatus.PENDING

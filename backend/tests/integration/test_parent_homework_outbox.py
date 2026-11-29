@@ -197,6 +197,57 @@ async def test_outbox_retry_is_durable_and_success_requires_provider_confirmatio
 
 
 @pytest.mark.asyncio
+async def test_password_reset_outbox_clears_body_only_after_confirmed_delivery(portal_db):
+    sessions, data = portal_db
+    reset_body = "Parola sıfırlama: https://school.test/reset-password#token=synthetic-reset-token"
+    normal_body = "Normal notification text"
+    async with sessions() as db:
+        reset = NotificationJob(
+            organization_id=data["org"].id, channel=NotificationChannel.EMAIL,
+            subject="Reset test", body=reset_body, reference_type="PASSWORD_RESET",
+        )
+        normal = NotificationJob(
+            organization_id=data["org"].id, channel=NotificationChannel.EMAIL,
+            subject="Normal test", body=normal_body,
+        )
+        reset.recipients = [NotificationRecipient(recipient_address="reset@test.invalid")]
+        normal.recipients = [NotificationRecipient(recipient_address="normal@test.invalid")]
+        db.add_all([reset, normal])
+        await db.commit()
+        reset_id, normal_id = reset.id, normal.id
+
+    class Delivery:
+        def __init__(self):
+            self.calls = []
+
+        async def dispatch(self, channel, address, subject, body):
+            self.calls.append((subject, body))
+            # The reset message is temporarily unavailable on its first attempt.
+            return ProviderResult(
+                success=subject != "Reset test" or self.calls.count((subject, body)) > 1,
+                message="Simulated provider result",
+            )
+
+    delivery = Delivery()
+    await process_pending_jobs(sessions, delivery)
+    async with sessions() as db:
+        reset = await db.get(NotificationJob, reset_id)
+        normal = await db.get(NotificationJob, normal_id)
+        assert reset.status == NotificationStatus.PENDING and reset.body == reset_body
+        assert normal.status == NotificationStatus.SENT and normal.body == normal_body
+        reset.scheduled_at = datetime.now(UTC) - timedelta(seconds=1)
+        await db.commit()
+
+    await process_pending_jobs(sessions, delivery)
+    assert delivery.calls.count(("Reset test", reset_body)) == 2
+    assert delivery.calls.count(("Normal test", normal_body)) == 1
+    async with sessions() as db:
+        reset = await db.get(NotificationJob, reset_id)
+        assert reset.status == NotificationStatus.SENT and reset.processed_at is not None
+        assert reset.body == ""
+
+
+@pytest.mark.asyncio
 async def test_outbox_hides_branchless_recipients_from_non_wide_users(portal_db):
     sessions, data = portal_db
     async with sessions() as db:
