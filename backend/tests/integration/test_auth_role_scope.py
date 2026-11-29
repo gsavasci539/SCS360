@@ -2,6 +2,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from test_material_files import materials_client  # noqa: F401
@@ -9,7 +10,67 @@ from test_parent_homework_outbox import portal_db  # noqa: F401
 from app.application.services.auth_service import AuthService
 from app.core.exceptions import UnauthorizedException
 from app.core.security import hash_password, hash_token, verify_access_token
+from app.core.web_session import ACCESS_COOKIE, CSRF_HEADER, REFRESH_COOKIE, settings as web_session_settings
 from app.infrastructure.models.models import Branch, PasswordResetToken, Permission, RefreshToken, Role, User, UserBranch, UserRole
+from app.main import app
+
+
+async def test_web_cookie_and_native_bearer_sessions_keep_the_same_school_scope(materials_client, monkeypatch):
+    mobile, sessions, data = materials_client
+    origin = "https://test"
+    monkeypatch.setattr(web_session_settings, "CORS_ORIGINS", origin)
+    monkeypatch.setattr(web_session_settings, "APP_ENV", "staging")
+    login_data = {"email": "teacher@auth.example.com", "password": "CrossClient-Test-2026!"}
+    async with sessions() as db:
+        teacher = await db.get(User, data["teacher"].id)
+        teacher.email = login_data["email"]
+        teacher.password_hash = hash_password(login_data["password"])
+        db.add(UserBranch(user_id=teacher.id, branch_id=data["branch"].id))
+        await db.commit()
+
+    origin_header = {"Origin": origin}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url=origin) as web:
+        browser_login = await web.post("/api/auth/web/login", headers=origin_header, json=login_data)
+        assert browser_login.status_code == 200
+        browser_session = browser_login.json()["data"]
+        assert set(browser_session) == {"user", "csrf_token"}
+        for cookie in (ACCESS_COOKIE, REFRESH_COOKIE):
+            header = next(value for value in browser_login.headers.get_list("set-cookie") if value.startswith(f"{cookie}="))
+            assert "HttpOnly" in header and "Secure" in header
+
+        native_login = await mobile.post("/api/auth/login", json=login_data)
+        assert native_login.status_code == 200
+        native_session = native_login.json()["data"]
+        assert not native_login.headers.get_list("set-cookie")
+        native_headers = {"Authorization": f"Bearer {native_session['access_token']}"}
+
+        for channel, headers in ((web, {}), (mobile, native_headers)):
+            me = await channel.get("/api/auth/me", headers=headers)
+            assert me.status_code == 200
+            identity = me.json()["data"]
+            assert identity["organization_id"] == str(data["org"].id)
+            assert identity["branch_ids"] == [str(data["branch"].id)]
+            own = await channel.get(f"/api/students/{data['children'][0].id}", headers=headers)
+            assert own.status_code == 200
+            foreign = await channel.get(f"/api/students/{data['stranger'].id}", headers=headers)
+            assert foreign.status_code in (403, 404)
+
+        profile = {"first_name": "Synthetic", "last_name": "Teacher", "email": login_data["email"]}
+        assert (await web.put("/api/auth/me", headers=origin_header, json=profile)).status_code == 403
+        browser_headers = {**origin_header, CSRF_HEADER: browser_session["csrf_token"]}
+        assert (await web.put("/api/auth/me", headers=browser_headers, json=profile)).status_code == 200
+        assert (await mobile.put("/api/auth/me", headers=native_headers, json=profile)).status_code == 200
+        refreshed_web = await web.post("/api/auth/web/refresh", headers=browser_headers)
+        assert refreshed_web.status_code == 200
+        assert set(refreshed_web.json()["data"]) == {"user", "csrf_token"}
+        browser_headers[CSRF_HEADER] = refreshed_web.json()["data"]["csrf_token"]
+        assert (await web.post("/api/auth/web/logout", headers=browser_headers)).status_code == 200
+        assert (await web.get("/api/auth/me")).status_code == 401
+
+        refreshed_mobile = await mobile.post("/api/auth/refresh", json={"refresh_token": native_session["refresh_token"]})
+        assert refreshed_mobile.status_code == 200
+        access_token = refreshed_mobile.json()["data"]["access_token"]
+        assert (await mobile.get("/api/auth/me", headers={"Authorization": f"Bearer {access_token}"})).status_code == 200
 
 
 async def test_login_refresh_and_me_ignore_deleted_roles_and_foreign_branch_links(materials_client):
