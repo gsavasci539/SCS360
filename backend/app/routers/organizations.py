@@ -177,9 +177,15 @@ async def update_organization(
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     repo = BaseRepository(db, tenant)
-    org = await repo.get_by_id(org_id, Organization)
     changes = body.model_dump(exclude_unset=True)
     tax_number_supplied = "tax_number" in changes
+    org = await repo.get_by_id(org_id, Organization, for_update=tax_number_supplied)
+    removing_tax_number = tax_number_supplied and changes["tax_number"] is None
+    had_tax_number = False
+    if removing_tax_number:
+        # Read the current storage state under the row lock, without decrypting.
+        await db.refresh(org, ["tax_number_ciphertext", "tax_number_fingerprint"])
+        had_tax_number = org.tax_number_ciphertext is not None or org.tax_number_fingerprint is not None
     if "is_active" in changes:
         if not (tenant.is_super_admin or tenant.platform_admin):
             raise ForbiddenException("Kurum hesabını yalnız ana platform yöneticisi açıp kapatabilir")
@@ -188,10 +194,13 @@ async def update_organization(
     for k, v in changes.items():
         setattr(org, k, v)
     org.updated_by = user.id
-    if tax_number_supplied:
-        db.add(AuditLog(organization_id=org.id, user_id=user.id, action=AuditAction.UPDATE,
+    if tax_number_supplied and (not removing_tax_number or had_tax_number):
+        db.add(AuditLog(organization_id=org.id, user_id=user.id,
+            action=AuditAction.DELETE if removing_tax_number else AuditAction.UPDATE,
             entity_type="organization.tax_identifier", entity_id=org.id,
-            new_values={"event": "ORGANIZATION_TAX_IDENTIFIER_UPDATED"}))
+            new_values={"event": (
+                "ORGANIZATION_TAX_IDENTIFIER_CLEARED" if removing_tax_number else "ORGANIZATION_TAX_IDENTIFIER_UPDATED"
+            )}))
     await flush_registry(db, "Bu kurum adı zaten kullanımda")
     return success_response(org_to_dict(org), "Kurum güncellendi")
 

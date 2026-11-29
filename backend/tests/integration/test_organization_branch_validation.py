@@ -201,6 +201,48 @@ async def test_tax_identifier_writes_do_not_echo_values_and_write_audit_is_value
         assert sentinel not in str(events[0].new_values)
 
 
+async def test_tax_identifier_clear_removes_both_fields_and_records_one_value_free_event(platform_client, monkeypatch):
+    from app.infrastructure.models import models as model_module
+
+    client, sessions, data = platform_client
+    auth, org_id = scoped(data), data["org"].id
+    path = f"/api/organizations/{org_id}"
+    key = Fernet.generate_key().decode("ascii")
+    monkeypatch.setattr(model_module, "get_settings", lambda: SimpleNamespace(ORGANIZATION_TAX_NUMBER_ENCRYPTION_KEY=key))
+    original_tax_number = Organization.tax_number
+
+    def reject_read(_):
+        raise AssertionError("Removing the tax identifier does not require decryption")
+
+    monkeypatch.setattr(Organization, "tax_number", property(reject_read, original_tax_number.fset))
+    async with sessions() as db:
+        org = await db.get(Organization, org_id)
+        org.tax_number = "SYNTHETIC-TAX-ID"
+        await db.commit()
+
+    update = await client.put(path, headers=auth, json={"phone": "02000000000"})
+    assert update.status_code == 200
+    async with sessions() as db:
+        before = await db.get(Organization, org_id)
+        assert before.tax_number_ciphertext and before.tax_number_fingerprint
+
+    for _ in range(2):
+        cleared = await client.put(path, headers=auth, json={"tax_number": None})
+        assert cleared.status_code == 200
+        assert cleared.json()["data"]["tax_number"] is None
+    async with sessions() as db:
+        org = await db.get(Organization, org_id)
+        assert org.tax_number_ciphertext is None and org.tax_number_fingerprint is None
+        events = (await db.scalars(select(AuditLog).where(
+            AuditLog.entity_type == "organization.tax_identifier", AuditLog.entity_id == org_id,
+        ))).all()
+        assert len(events) == 1
+        event = events[0]
+        assert event.action == AuditAction.DELETE and event.user_id == data["root"].id
+        assert event.created_at is not None and event.old_values is None
+        assert event.new_values == {"event": "ORGANIZATION_TAX_IDENTIFIER_CLEARED"}
+
+
 async def test_branch_counts_real_roster_excludes_deleted_and_corrupt_cross_school_links(platform_client):
     client, sessions, data = platform_client; auth = scoped(data)
     path = f'/api/branches/{data["branch"].id}'
