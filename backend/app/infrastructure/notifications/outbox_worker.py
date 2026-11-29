@@ -3,10 +3,11 @@ import logging
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import selectinload
 
 from app.core.database import AsyncSessionLocal
+from app.core.security import PASSWORD_RESET_TOKEN_TTL, password_reset_expiry
 from app.infrastructure.models.models import NotificationJob, NotificationStatus
 from app.infrastructure.notifications.base import ProviderResult, safe_provider_error, safe_provider_response
 from app.infrastructure.notifications.dispatcher import NotificationDispatcher
@@ -18,7 +19,9 @@ POLL_INTERVAL = 10
 
 def claimable(now):
     return (NotificationJob.status == NotificationStatus.PENDING,
-        NotificationJob.scheduled_at <= now,
+        or_(NotificationJob.scheduled_at <= now, and_(
+            NotificationJob.reference_type == "PASSWORD_RESET",
+            NotificationJob.created_at <= now - PASSWORD_RESET_TOKEN_TTL)),
         or_(NotificationJob.locked_until.is_(None), NotificationJob.locked_until <= now))
 
 
@@ -40,6 +43,18 @@ async def process_pending_jobs(session_factory=None, delivery=None):
             job = (await db.execute(select(NotificationJob).where(NotificationJob.id == identifier)
                 .options(selectinload(NotificationJob.recipients)))).scalar_one()
             try:
+                if job.reference_type == "PASSWORD_RESET" and (
+                    not job.body or password_reset_expiry(job.created_at) <= datetime.now(UTC)
+                ):
+                    for recipient in job.recipients:
+                        if recipient.status != NotificationStatus.SENT:
+                            recipient.status = NotificationStatus.CANCELLED
+                            recipient.error_message = "Şifre sıfırlama bağlantısı artık geçerli değil"
+                    job.status, job.body = NotificationStatus.CANCELLED, ""
+                    job.processed_at = datetime.now(UTC)
+                    job.locked_until, job.lock_token = None, None
+                    await db.commit()
+                    continue
                 for recipient in job.recipients:
                     if recipient.status in {NotificationStatus.SENT, NotificationStatus.CANCELLED}:
                         continue

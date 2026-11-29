@@ -15,6 +15,12 @@ from app.core.config import get_settings
 settings = get_settings()
 pwd_context = CryptContext(schemes=["bcrypt_sha256", "bcrypt"], deprecated="auto")
 security = HTTPBearer(auto_error=False)
+PASSWORD_RESET_TOKEN_TTL = timedelta(hours=1)
+
+
+def password_reset_expiry(issued_at: datetime) -> datetime:
+    # SQLite can return a naive UTC timestamp for a timezone-aware column.
+    return issued_at.replace(tzinfo=issued_at.tzinfo or UTC) + PASSWORD_RESET_TOKEN_TTL
 
 
 def hash_password(password: str) -> str:

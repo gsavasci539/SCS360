@@ -248,6 +248,57 @@ async def test_password_reset_outbox_clears_body_only_after_confirmed_delivery(p
 
 
 @pytest.mark.asyncio
+async def test_expired_password_reset_is_cleared_without_delivery_or_retry(portal_db):
+    from app.core.exceptions import ConflictException
+    from app.routers.dashboard_reports import retry_notification
+
+    sessions, data = portal_db
+    now = datetime.now(UTC)
+    async with sessions() as db:
+        expired = NotificationJob(
+            organization_id=data["org"].id, channel=NotificationChannel.EMAIL,
+            subject="Expired reset", body="synthetic expired reset link", reference_type="PASSWORD_RESET",
+            created_at=now - timedelta(hours=2), scheduled_at=now + timedelta(minutes=30),
+        )
+        valid = NotificationJob(
+            organization_id=data["org"].id, channel=NotificationChannel.EMAIL,
+            subject="Fresh reset", body="synthetic fresh reset link", reference_type="PASSWORD_RESET",
+            created_at=now - timedelta(minutes=5), scheduled_at=now - timedelta(seconds=1),
+        )
+        expired.recipients = [NotificationRecipient(recipient_address="expired@test.invalid")]
+        valid.recipients = [NotificationRecipient(recipient_address="fresh@test.invalid")]
+        db.add_all([expired, valid])
+        await db.commit()
+        expired_id, expired_recipient_id = expired.id, expired.recipients[0].id
+        valid_id = valid.id
+
+    tenant = TenantContext(user_id=data["user"].id, organization_id=data["org"].id, role_slugs={"owner"})
+    async with sessions() as db:
+        with pytest.raises(ConflictException):
+            await retry_notification(expired_id, tenant, db)
+        with pytest.raises(ConflictException):
+            await outbox_service.retry(db, tenant, expired_recipient_id)
+
+    calls = []
+
+    class Delivery:
+        async def dispatch(self, channel, address, subject, body):
+            calls.append((subject, body))
+            return ProviderResult(success=True, message="Synthetic delivery")
+
+    await process_pending_jobs(sessions, Delivery())
+    assert calls == [("Fresh reset", "synthetic fresh reset link")]
+    async with sessions() as db:
+        expired = await db.get(NotificationJob, expired_id)
+        recipient = await db.get(NotificationRecipient, expired_recipient_id)
+        valid = await db.get(NotificationJob, valid_id)
+        assert expired.status == recipient.status == NotificationStatus.CANCELLED
+        assert expired.body == "" and expired.processed_at is not None
+        assert expired.lock_token is None and expired.locked_until is None and recipient.sent_at is None
+        assert valid.status == NotificationStatus.SENT and valid.body == ""
+
+
+@pytest.mark.asyncio
 async def test_outbox_hides_branchless_recipients_from_non_wide_users(portal_db):
     sessions, data = portal_db
     async with sessions() as db:

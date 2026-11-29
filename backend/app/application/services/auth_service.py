@@ -17,6 +17,7 @@ from app.core.security import (
     create_refresh_token_value,
     hash_password,
     hash_token,
+    password_reset_expiry,
     verify_password,
 )
 from app.infrastructure.models.models import (
@@ -324,11 +325,12 @@ class AuthService:
         if saved.email != email.lower():
             return "reset_sent"
         token_value = create_password_reset_token_value()
+        issued_at = datetime.now(UTC)
         self.db.add(
             PasswordResetToken(
                 user_id=user.id,
                 token_hash=hash_token(token_value),
-                expires_at=datetime.now(UTC) + timedelta(hours=1),
+                expires_at=password_reset_expiry(issued_at),
             )
         )
         if user.organization_id:
@@ -338,7 +340,7 @@ class AuthService:
             url = reset_url + "#" + urlencode({"token": token_value})
             job = NotificationJob(organization_id=user.organization_id, channel=NotificationChannel.EMAIL,
                 subject="SCS360 şifre sıfırlama", body=f"Şifrenizi sıfırlamak için: {url}\nBağlantı 1 saat geçerlidir.",
-                reference_type="PASSWORD_RESET", reference_id=user.id)
+                reference_type="PASSWORD_RESET", reference_id=user.id, created_at=issued_at)
             self.db.add(job)
             await self.db.flush()
             self.db.add(NotificationRecipient(notification_job_id=job.id, user_id=user.id,

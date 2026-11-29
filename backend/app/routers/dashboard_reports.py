@@ -1517,13 +1517,16 @@ async def retry_notification(
     tenant: TenantContext = Depends(PermissionChecker("notification.write")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
-    job = await BaseRepository(db, tenant).get_by_id(job_id, NotificationJob)
+    from app.application.services.outbox_service import require_retryable_reset_link
+
+    job = await BaseRepository(db, tenant).get_by_id(job_id, NotificationJob, for_update=True)
     await _require_notification_branch_scope(db, tenant, job)
     from app.core.exceptions import ConflictException
     if job.status == NotificationStatus.SENT:
         raise ConflictException("Gönderilmiş bildirim yeniden gönderilemez")
     if job.locked_until and job.locked_until.replace(tzinfo=UTC) > datetime.now(UTC):
         raise ConflictException("Bildirim şu anda işleniyor")
+    require_retryable_reset_link(job)
     recipients = (await db.execute(select(NotificationRecipient).where(NotificationRecipient.notification_job_id == job.id))).scalars().all()
     if not recipients:
         raise ConflictException("Bildirimin alıcı kaydı yok")

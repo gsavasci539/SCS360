@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, or_, select, update
 
 from app.core.exceptions import ConflictException, NotFoundException
+from app.core.security import password_reset_expiry
 from app.infrastructure.notifications.base import safe_provider_error
 from app.infrastructure.models.models import NotificationJob, NotificationRecipient, NotificationStatus
 from app.infrastructure.repositories.base import BaseRepository
@@ -77,10 +78,18 @@ async def lock_ready(db, tenant, identifier, branch_id):
     return await get(db, tenant, identifier, branch_id)
 
 
+def require_retryable_reset_link(job):
+    if job.reference_type == "PASSWORD_RESET" and (
+        not job.body or password_reset_expiry(job.created_at) <= datetime.now(UTC)
+    ):
+        raise ConflictException("Sıfırlama bağlantısı artık geçerli değil. Yeni bir talep oluşturun.")
+
+
 async def retry(db, tenant, identifier, branch_id=None):
     recipient, job = await lock_ready(db, tenant, identifier, branch_id)
     if recipient.status == NotificationStatus.SENT:
         raise ConflictException("Gönderilmiş ileti yeniden kuyruğa alınamaz")
+    require_retryable_reset_link(job)
     recipient.status, recipient.error_message = NotificationStatus.PENDING, None
     job.status, job.retry_count = NotificationStatus.PENDING, 0
     job.scheduled_at, job.processed_at = datetime.now(UTC), None
