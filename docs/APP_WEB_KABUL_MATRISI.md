@@ -672,3 +672,10 @@ API başarı ve CSRF ret yanıtlarında içerik çalıştırmayan CSP’yi doğr
 ### Güvenlik WIP — PDF yardımcısında TCKN veri minimizasyonu (27.11.2026)
 
 Kullanılmayan legacy invoice PDF helper'ı `organization_data.tax_number` alanını artık otomatik yazdırmıyor. Sentetik, bellek içi PDF kontrolü **1 PASS**; gerçek API/DB/provider yok ve helper kayıtlı route tarafından çağrılmıyor. Bu belge/receipt kabulü değildir.
+
+### Güvenlik WIP — Öğrenci Excel ve Nginx (29.11.2026)
+
+| Kontrol | Doğrulama | Açık kabul |
+| --- | --- | --- |
+| Öğrenci Excel export ve import | İzole SQLite API ile ihracat ve XLSX içe aktarma 2 PASS. Sağlık alanları export dışında. Bilinen sağlık sütunlu import dosyası kayıt yazılmadan 400 alıyor. | Eski XLS ve PostgreSQL |
+| API CSP ve security.txt | Kaynak 6 PASS. İki Nginx yapılandırması Windows loopback HTTP'de tek API CSP ve security.txt için dosya yokken 404, varken metin 200 sağladı. | Linux container, dış TLS ve başlıklar, onaylı güvenlik iletişim kanalı |

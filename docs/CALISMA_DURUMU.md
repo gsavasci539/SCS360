@@ -1414,3 +1414,11 @@ Başarılı API yanıtında ve cookie-CSRF reddinde `Content-Security-Policy` de
 Uygulama router'larında çağrısı bulunmayan eski `PDFService.generate_invoice`, kuruma ait genel sözlükten `tax_number` değerini koşulsuz yazdırıyordu. Bu çıktı kaldırıldı; gerçek/resmî belge gereksinimi kararı olmadan belgeye eklenmez. Bellek içi sentetik PDF regresyonu **1 PASS**. Route, canlı veri, DB ve provider kullanılmadı; gerçek belge gereksinimi/amaç/dayanak ile KVKK kabulü açık.
 
 29 Kasım 2026: PDF metnini yazım öncesinde gözlemleyen test 1 PASS. Kod ve test SHA `2c56903ad62c9c6ef2f30f2e86cc36d84026aae7`. Sıradaki iç iş: kayıtlı API uçlarında öğrenci kimliği ve sağlık verisi çıktılarının rol, kurum ve şube kapsamını gözden geçirmek.
+
+### 29 Kasım 2026 — Öğrenci Excel ve Nginx güvenlik kontrolleri (WIP)
+
+- Eski PDF yardımcısının TCKN/VKN veri minimizasyonu ve testi uzak dala `f32ad8e9372ebf90e8f700304f57071080288d9f` ile ulaştı.
+- Öğrenci Excel export `05350389a3d1ff9297ee8af4864237630b1de32b`. Yetkili kurum, aktif şube ve öğrenci ilişkisi kapsamında yalnız kayıt alanları seçilir. Sağlık verisi alınmaz. Hücrelerde kullanıcı metni formül olarak yazılmaz. Sentetik SQLite API testi 1 PASS, PostgreSQL varyantı 1 SKIP.
+- Öğrenci Excel import `0d54944d5bfca6e783cfb9d8e6bff90c0d8bd6a3`. Bilinen sağlık başlıkları kayıt yazılmadan reddedilir. Geçerli XLSX satırları öğrenci numarasındaki baştaki sıfırları korur. Satır bazlı hata ve şube kapsamı için hedefli SQLite API testi 1 PASS.
+- Sıkı API CSP `44581e9587475362628503e44408cd59d46f6c15` ve security.txt yönlendirmesi `822e94803235e02e6380e9d1ce072546ab4b8e4e`. Nginx kaynak kontrolleri 6 PASS. Nginx 1.30.8 Windows ile iki yapılandırmanın sözdizimi ve loopback HTTP davranışı geçti. Testte geçici web kökü ve taklit backend kullanıldı. API 200/404, SPA, health/ready ve security.txt için 404 ile dosya varken düz metin 200 doğrulandı.
+- Sıradaki iç iş eski XLS sözleşmesini karara bağlamak. Üretim bağımlılık listesinde XLS okuyucu yok. İzole PostgreSQL ile Excel kapsamı, Linux container ve canlı TLS/başlık doğrulaması açık. security.txt yayını için izlenen ve onaylı iletişim adresi gerekiyor. TCKN saklama ve silme, aktarım dayanağı, şifreli yedekten geri dönüş ve KVKK işletme kabulü açık.

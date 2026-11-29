@@ -364,3 +364,11 @@ FastAPI `SecurityHeadersMiddleware` şimdi `/api/` yanıtlarına ve CSRF reddi y
 ## 27 Kasım 2026 — Legacy invoice PDF TCKN varsayılanı (WIP)
 
 `PDFService.generate_invoice` içinde genel kurum sözlüğünden TCKN/VKN yazan satır kaldırıldı; sahte/denetimsiz bağlamla belgeye eklenmez. Hedefli bellek içi sentetik PDF testi **1 PASS**. Kaynak taramasında bu helper için kayıtlı API çağrısı bulunmadı. Gerçek e-belge/fiş gerekliliği, ilgili hukuki amaç ve onaylı audited akış belirlenmeden kimlik numarası tekrar eklenmemelidir. Canlı belge/provider/KVKK kabulü yapılmadı.
+
+## 29 Kasım 2026 — Excel kayıt verisi ve Nginx (WIP)
+
+Öğrenci Excel export yalnız roster alanlarını sorgular. Sağlık notu ve eski sağlık sütunları Excel çıktısına alınmaz. Kurum, şube ve erişilebilir öğrenci sınırı uygulanır. İçe aktarma, bilinen sağlık sütunlarını yazmadan reddeder. Geçici SQLite üzerinde iki hedefli API testi geçti. PostgreSQL ve eski XLS biçimi açık.
+
+Web ve giriş Nginx yapılandırmaları API için ayrı CSP üretir. `/.well-known/security.txt` özel konumu, dosya yoksa 404 döndürür ve varsa düz metin sunar. Altı kaynak kontrolü ve Nginx 1.30.8 ile yerel loopback HTTP kontrolleri geçti. Linux container, canlı TLS ve onaylı güvenlik iletişimi açık.
+
+TCKN için işlem başına veri ihtiyacını ve daha az veri kullanan seçenekleri belirleme referansı [KVKK Kurumu T.C. kimlik numaraları rehberi](https://www.kvkk.gov.tr/Icerik/7798/Turkiye-Cumhuriyeti-Kimlik-Numaralarinin-Islenmesi-Hakkinda-Rehber). TCKN kullanım amaçları, hukuki dayanaklar, saklama ve silme, sağlayıcıyla aktarım ve şifreli yedek geri yükleme kabulü açık.
