@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from datetime import datetime
+from datetime import UTC, datetime
 from zipfile import BadZipFile, ZipFile
 from typing import Optional
 from uuid import UUID
@@ -17,6 +17,7 @@ from app.domain.entities.user import User
 from app.core.tenant import TenantContext
 from app.infrastructure.models.models import Student, Branch, ClassRoom
 from app.core.student_access import accessible_student_ids, require_student_access
+from app.core.tenant_guard import scope_filters
 
 router = APIRouter(prefix="/api/students", tags=["Students"])
 
@@ -289,58 +290,57 @@ async def import_students_excel(
 
 
 @router.get("/export-excel")
-@require_permission("students.export")
 async def export_students_excel(
     branch_id: Optional[UUID] = None,
     class_id: Optional[UUID] = None,
     db: AsyncSession = Depends(get_db, scope="function"),
-    current_user: User = Depends(get_current_user)
+    tenant: TenantContext = Depends(PermissionChecker("students.export")),
 ):
-    """Export students to Excel file"""
-    import pandas as pd
+    """Export the scoped student roster without health information."""
     from fastapi.responses import StreamingResponse
-    import io
-    
-    repo = StudentRepository()
-    
-    filters = {"organization_id": current_user.organization_id}
+    from io import BytesIO
+    from openpyxl import Workbook
+
+    if tenant.organization_id is None:
+        raise HTTPException(status_code=403, detail="Önce kurum çalışma alanı seçilmelidir")
+
+    accessible_ids = await accessible_student_ids(db, tenant)
+    _, student_scope, _, _ = scope_filters(tenant, accessible_ids)
+    # Select only the roster fields written to the workbook.
+    columns = (
+        Student.student_number, Student.first_name, Student.last_name,
+        Student.class_id, Student.branch_id, Student.birth_date,
+        Student.gender, Student.status, Student.created_at,
+    )
+    query = select(*columns).where(Student.id.in_(student_scope))
     if branch_id:
-        filters["branch_id"] = branch_id
+        query = query.where(Student.branch_id == branch_id)
     if class_id:
-        filters["class_id"] = class_id
-    
-    students = await repo.get_multi(db, 0, 10000, filters)
-    
-    # Prepare data for export
-    export_data = []
-    for student in students:
-        export_data.append({
-            "student_number": student.student_number,
-            "first_name": student.first_name,
-            "last_name": student.last_name,
-            "class_id": str(student.class_id) if student.class_id else "",
-            "branch_id": str(student.branch_id) if student.branch_id else "",
-            "birth_date": student.birth_date.isoformat() if student.birth_date else "",
-            "blood_group": student.blood_group or "",
-            "allergies": student.allergies or "",
-            "gender": student.gender or "",
-            "status": student.status,
-            "created_at": student.created_at.isoformat() if student.created_at else ""
-        })
-    
-    # Create DataFrame
-    df = pd.DataFrame(export_data)
-    
-    # Create Excel file in memory
-    output = io.BytesIO()
-    with pd.ExcelWriter(output, engine='openpyxl') as writer:
-        df.to_excel(writer, index=False, sheet_name='Öğrenciler')
-    
+        query = query.where(Student.class_id == class_id)
+    students = (await db.execute(query.order_by(Student.id).limit(10000))).all()
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Öğrenciler"
+    sheet.append([column.key for column in columns])
+    for row_index, student in enumerate(students, start=2):
+        values = (
+            student.student_number, student.first_name, student.last_name,
+            str(student.class_id) if student.class_id else None,
+            str(student.branch_id), student.birth_date.isoformat() if student.birth_date else None,
+            student.gender.value if student.gender else None, student.status.value,
+            student.created_at.isoformat() if student.created_at else None,
+        )
+        for column_index, value in enumerate(values, start=1):
+            if value is not None:
+                # A user-supplied text value must remain text in the spreadsheet.
+                sheet.cell(row=row_index, column=column_index, value=value).data_type = "s"
+
+    output = BytesIO()
+    workbook.save(output)
     output.seek(0)
-    
-    # Generate filename
-    filename = f"students_export_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.xlsx"
-    
+
+    filename = f"students_export_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
     return StreamingResponse(
         output,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
