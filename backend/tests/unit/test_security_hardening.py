@@ -234,6 +234,21 @@ def test_frontend_nginx_does_not_serve_spa_fallback_as_security_txt():
     assert "/index.html" not in security_txt
 
 
+@pytest.mark.parametrize(("path", "name", "servers"), [
+    ("nginx/default.conf", "scs_edge_access", 2),
+    ("frontend/nginx.conf", "scs_web_access", 1),
+])
+def test_nginx_access_log_does_not_record_urls_or_referrers(path, name, servers):
+    import re
+
+    config = (Path(__file__).resolve().parents[3] / path).read_text(encoding="utf-8")
+    log_format = config.split(f"log_format {name} escape=json", 1)[1].split(";", 1)[0]
+    assert set(re.findall(r"\$[a-z_][a-z0-9_]*", log_format)) == {
+        "$time_iso8601", "$request_id", "$remote_addr", "$request_method", "$status", "$request_time",
+    }
+    assert config.count(f"access_log /var/log/nginx/access.log {name};") == servers
+
+
 def test_public_nginx_emits_a_single_authoritative_security_header_set():
     repo_root = Path(__file__).resolve().parents[3]
     config = (repo_root / "nginx" / "default.conf").read_text(encoding="utf-8")
