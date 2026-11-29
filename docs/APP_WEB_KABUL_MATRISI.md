@@ -701,3 +701,7 @@ Geçici paket dizinindeki xlrd 2.0.2 ile sentetik XLS, mevcut eski öğrenci imp
 ### Güvenlik WIP — Makbuz ve tanı günlükleri (29.11.2026)
 
 Web makbuzu ek öğrenci profil sorgusu açmıyor ve genel şablonlar kurum kimlik/vergi numarasını yazdırmıyor. Vitest 2 PASS ve temiz TypeScript PASS. API tanısı 5 PASS, Nginx erişim logu kaynak 2 PASS ve yerel HTTP 2 proxy PASS. Uzak ingress, APM ve hata logu kabulü açık.
+
+### 29 Kasım 2026 — Web ve native oturum uyumluluğu (WIP)
+
+`c685c4b6487aebde41feef816b1dbd374ab049f2` aynı sentetik öğretmen hesabıyla gerçek API oturumlarını sınar. Web giriş, Secure/HttpOnly cookie, CSRF ile profil yazma, oturum yenileme ve çıkış geçti. Native Bearer giriş, profil yazma ve Web çıkışından sonra token yenileme geçti. İki istemci aynı kurum ve şube kapsamına erişti ve kurum dışı öğrenci kaydı reddedildi. Geçici SQLite 1 PASS, ayrı geçici PostgreSQL 18 1 PASS. İstemci veya oturum davranışı değiştirilmedi. Gerçek tarayıcı HTTPS/ingress ve fiziksel Android APK ile uçtan uca giriş, yenileme ve yetkili ekran kabulü açık. Mobil kaynak dalı bu adımda değişmedi.
