@@ -376,3 +376,7 @@ TCKN için işlem başına veri ihtiyacını ve daha az veri kullanan seçenekle
 ## 29 Kasım 2026 — Ortak CSV/XLSX ayrıştırma ve Web sonuçları (WIP)
 
 Ortak içe aktarma yolu uzantıya göre okuyucu seçer, satır ve arşiv sınırlarını uygular. Öğrenci kayıtlarında bilinen sağlık sütunları kayıt öncesinde reddedilir. Web bileşeni ham satır hata içeriği yerine kayıt ve hata sayılarını gösterir. Öğrenci şablonu API'nin işlediği alanlarla sınırlıdır. Hedefli kontroller iki geçici SQLite API testi ve üç Vitest testi olarak geçti. PostgreSQL, eski XLS ve tam TypeScript kabulü açık.
+
+## 29 Kasım 2026 — Makbuz ve erişim kayıtlarında veri minimizasyonu (WIP)
+
+Genel Web makbuzları kurum TCKN/VKN alanını işleme ve görüntüleme kapsamından çıkarır. Makbuz DTO'su öğrenci önizlemesi için yeterli olduğundan profil isteği kaldırıldı. API uygulama kayıtlarında rota şablonu tutulur. Uygulama başlangıcında Uvicorn ham erişim kaydı kapalıdır. İki Nginx erişim logu URL, sorgu ve referrer yerine yöntem, durum, süre, istek kimliği ve bağlantı IP'sini yazar. Geçici ve sentetik kontroller geçti. Üretim Nginx hata logu, dış proxy/WAF, APM ve erişim kayıtlarının saklama süresi ile erişim yetkisi doğrulanmadı.

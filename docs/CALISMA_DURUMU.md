@@ -1448,3 +1448,10 @@ Geçici paket dizinindeki xlrd 2.0.2 ile sentetik XLS, mevcut eski öğrenci imp
 ### 29 Kasım 2026 — Eski XLS API bağımlılığı ve kabulü (WIP)
 
 `4b02f4986ac06bc8cc4cc16c1a63a7bfa8132474` eski öğrenci API'si için üretimde xlrd 2.0.2 kullanır. Test bağımlılığı xlwt sentetik dosyayı bellekte üretir. Hedefli API kontrolü geçici SQLite 1 PASS ve PostgreSQL 18 1 PASS. Sağlık sütunu kayıt öncesinde reddedildi ve öğrenci numarasının baştaki sıfırları korundu. Ortak Web içe aktarma API'si XLSX/CSV sözleşmesini korur. Canlı kullanım doğrulanmadı. Sıradaki iç iş kurum kimlik numarası değiştirme yetkisini daraltmak ve Web formunu buna uydurmak.
+
+### 29 Kasım 2026 — Makbuz ve erişim kaydı gizliliği (WIP)
+
+- Web makbuzları `5445f046640e12436002992baea1640e9356047f` genel şablonlarda TCKN/VKN göstermiyor. Önizleme yetkili makbuz API'sinin öğrenci alanlarını kullanıyor ve öğrenci profilini ikinci kez çağırmıyor. Sayfa değişince açık istek iptal ediliyor. Vitest 2 PASS ve temiz TypeScript PASS.
+- API tanısı `01fd92d6e8d586776dc72e03a3e4b1bac79eaf5d` ham URL yolu yerine kayıtlı rota şablonunu kullanıyor. Bilinmeyen giriş anahtarları doğrulama yanıtında gösterilmiyor. Hedefli test 5 PASS. Uvicorn başlangıç betiğinde ham erişim kaydı kapalı. CLI seçeneği ve Python sözdizimi doğrulandı.
+- Nginx erişim logu `10e8b3aff67a1f68e3d03a406a99f0c3392fe193` URL yolu, sorgu dizisi ve referrer tutmuyor. Kaynak 2 PASS ve iki proxy ile yerel Nginx 1.30.8 HTTP kontrolü PASS. Linux/üretim ingress, hata logu, APM ve log saklama kabulü açık.
+- Kurum TCKN/VKN yazma incelemesinde mevcut `org.write` rolünün numarayı okumadan güncellemesi beklenen sözleşme olarak doğrulandı. Rol daraltması uygulanmadı. Sıradaki somut kontrol: staging ingress, Nginx hata logu ve APM'de URL, header ve gövde kayıtlarını sentetik isteklerle denetlemek. Staging erişimi ve izlenen güvenlik iletişim adresi gerekiyor. TCKN saklama/silme/aktarım ve KVKK işletme kabulü açık.
