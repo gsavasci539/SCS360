@@ -25,11 +25,27 @@ def claimable(now):
         or_(NotificationJob.locked_until.is_(None), NotificationJob.locked_until <= now))
 
 
+async def scrub_expired_reset_history(db, now):
+    eligible = (
+        NotificationJob.reference_type == "PASSWORD_RESET",
+        NotificationJob.status.in_((NotificationStatus.SENT, NotificationStatus.FAILED, NotificationStatus.CANCELLED)),
+        NotificationJob.created_at <= now - PASSWORD_RESET_TOKEN_TTL,
+        NotificationJob.body != "",
+        or_(NotificationJob.locked_until.is_(None), NotificationJob.locked_until <= now),
+    )
+    batch = select(NotificationJob.id).where(*eligible).order_by(NotificationJob.created_at, NotificationJob.id).limit(20)
+    # Recheck eligibility on the UPDATE so a concurrent retry or lease is preserved.
+    await db.execute(update(NotificationJob).where(*eligible, NotificationJob.id.in_(batch))
+        .values(body="").execution_options(synchronize_session=False))
+    await db.commit()
+
+
 async def process_pending_jobs(session_factory=None, delivery=None):
     session_factory = session_factory or AsyncSessionLocal
     delivery = delivery or dispatcher
     async with session_factory() as db:
         now = datetime.now(UTC)
+        await scrub_expired_reset_history(db, now)
         ids = (await db.execute(select(NotificationJob.id).where(*claimable(now))
             .order_by(NotificationJob.scheduled_at).limit(20))).scalars().all()
         for identifier in ids:

@@ -299,6 +299,33 @@ async def test_expired_password_reset_is_cleared_without_delivery_or_retry(porta
 
 
 @pytest.mark.asyncio
+async def test_expired_password_reset_history_scrubs_only_unlocked_terminal_rows(portal_db):
+    from app.infrastructure.notifications.outbox_worker import scrub_expired_reset_history
+
+    sessions, data = portal_db
+    now = datetime.now(UTC)
+    statuses = (NotificationStatus.SENT, NotificationStatus.FAILED, NotificationStatus.CANCELLED,
+        NotificationStatus.SENT, NotificationStatus.FAILED, NotificationStatus.SENT)
+    async with sessions() as db:
+        jobs = [NotificationJob(
+            organization_id=data["org"].id, channel=NotificationChannel.EMAIL,
+            body="synthetic private link", status=status,
+            reference_type=None if i == 5 else "PASSWORD_RESET",
+            created_at=now - (timedelta(minutes=10) if i == 3 else timedelta(hours=2)),
+            locked_until=now + timedelta(minutes=5) if i == 4 else None,
+        ) for i, status in enumerate(statuses)]
+        db.add_all(jobs)
+        await db.commit()
+        ids = [job.id for job in jobs]
+    async with sessions() as db:
+        await scrub_expired_reset_history(db, now)
+    async with sessions() as db:
+        jobs = [await db.get(NotificationJob, identifier) for identifier in ids]
+        assert [job.status for job in jobs] == list(statuses)
+        assert [job.body for job in jobs] == [""] * 3 + ["synthetic private link"] * 3
+
+
+@pytest.mark.asyncio
 async def test_outbox_hides_branchless_recipients_from_non_wide_users(portal_db):
     sessions, data = portal_db
     async with sessions() as db:
