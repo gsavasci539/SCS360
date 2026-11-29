@@ -1478,3 +1478,9 @@ Sıradaki dış kabul: veri sorumlusunun işleme amaçları/dayanakları, saklam
 - Kotlin app/test derlemesi ve hedefli Robolectric 1 PASS. Altı kanalın gizlilik ayarı, genel önizleme ve hedef ekrana giden PendingIntent doğrulandı. Fiziksel cihazda mevcut kanal ve kullanıcı ayarlarıyla, canlı FCM gönderimiyle ve APK kabulüyle doğrulama açık.
 - Expo `27f997fae50fd29b62c5d59c5f5ba90f33ae0c53`. Öğrenci/sınıf yanıt ve ham oturum hatası logları kaldırıldı. Tanı kaydı yöntem, durum, saat ve bilinen sabit uç adıyla sınırlı. İzole Node testi 2 PASS. Expo tam build ve cihaz doğrulaması açık.
 - SCS360Mobile `codex/source-sync-20261111` uzak SHA `02b2a1f31adbafd930813f97faeb122584c77971` doğrulandı. Sıradaki iç iş süresi dolmuş parola sıfırlama işinin gövdesini temizleme ve tekrar kuyruğa alınmasını güvenli biçimde engelleme. Canlı ingress ve KVKK kabulü açık.
+
+### 29 Kasım 2026 — Süresi geçmiş parola sıfırlama bağlantıları (WIP)
+
+`946d9b212873a87e5fce4b031cb0bfb2072a5034` yeni jeton ve kuyruk işinde aynı oluşturulma anını kullanır. Bekleyen parola sıfırlama işi bir saat dolduğunda yeniden deneme zamanı ötelenmiş olsa bile gönderilmeden iptal edilir, bağlantı gövdesi temizlenir ve kuyruk kilidi bırakılır. İki elle yeniden deneme ucu da süresi geçmiş veya temizlenmiş bağlantıyı reddeder. Geçerli bağlantının gönderimi ve geçici hatada yeniden denenmesi korunur. Sahte sağlayıcı ve ayrı geçici SQLite/PostgreSQL 18 ile 4 PASS. Canlı veri veya e-posta kullanılmadı.
+
+Sıradaki iç iş eski FAILED/SENT kayıtlarında kalmış parola sıfırlama gövdeleri için sınırlı, kilit güvenli temizlik tasarımı ve geçici DB testi. Yedek, sağlayıcı saklama politikası ve canlı kabul açık.
