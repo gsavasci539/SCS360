@@ -1430,3 +1430,11 @@ Uygulama router'larında çağrısı bulunmayan eski `PDFService.generate_invoic
 `fd11f14cf2969f0933accbd6143ba223b5d7fa18` Web içe aktarmada API kayıt ve hata sayısını gösterir, CSV şablonunda API anahtarlarını kullanır ve öğrenci şablonundan işlenmeyen adres, telefon ve e-posta alanlarını kaldırır. Vitest 3 PASS. Tam TypeScript kontrolü değişiklik kapsamı dışındaki OperationPages, SettingsPage, TutoringPage ve mevcut test dosyalarındaki hatalar nedeniyle geçmedi.
 
 Sıradaki iç güvenlik işi RFID ve kart no içe aktarmalarında ham işlem hatalarının yanıta taşınmasını önlemek ve geçici veriyle kontrol etmek. Linux container ve canlı edge, onaylı security.txt iletişim kanalı, TCKN veri yaşam döngüsü ve KVKK işletme kabulü açık.
+
+### 29 Kasım 2026 — Kart içe aktarma gizliliği ve Web derlemesi (WIP)
+
+RFID ve kart no içe aktarma hataları kart numarasını veya ham veri tabanı hata metnini döndürmez. Başarısız satır geri alınır ve sonraki geçerli satır işlenir. Geçici SQLite 2 PASS. PostgreSQL varyantları çalıştırılmadı. Kod `0f1c49fb8e6d454e438e07b360945e70eddd0162`.
+
+İlk TypeScript kontrolünden sonra temiz dal kopyasında kalan üç kullanılmayan import kaldırıldı. Kod `5c3063facf6f513b28249e9105a4ba526d647702` ile izole kaynak kopyasında app/node TypeScript ve Vite üretim derlemesi PASS. Başka yerel değişiklikler derleme kapsamına alınmadı.
+
+Sıradaki doğrulama PostgreSQL üzerinde Excel ve kart içe aktarma testleri. Eski XLS için üretim okuyucusu ve destek kararı, canlı Nginx/TLS, security.txt iletişim kanalı, TCKN işleme/saklama/silme ve KVKK işletme kabulü açık.

@@ -683,3 +683,7 @@ Kullanılmayan legacy invoice PDF helper'ı `organization_data.tax_number` alan�
 ### Güvenlik WIP — Öğrenci içe aktarma sözleşmesi (29.11.2026)
 
 Ortak CSV/XLSX sınırları ve sağlık sütunu retleri geçici SQLite API üzerinde 2 PASS. Web seçici XLSX ve CSV kabul eder, şablon API anahtarlarını kullanır ve kısmi veya boş içe aktarmayı tam başarı olarak göstermez. Vitest 3 PASS. Tam TypeScript, PostgreSQL ve eski XLS kabulü açık.
+
+### Güvenlik WIP — Kart import ve temiz Web derlemesi (29.11.2026)
+
+Kart import uçlarında ham hata ve kart no gösterimi kaldırıldı. Geçici SQLite 2 PASS. Temiz kaynak kopyasında TypeScript ve Vite derlemesi PASS. PostgreSQL, gerçek cihaz ve canlı Web kabulü açık.
