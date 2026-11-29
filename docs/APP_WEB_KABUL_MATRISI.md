@@ -689,3 +689,7 @@ Ortak CSV/XLSX sınırları ve sağlık sütunu retleri geçici SQLite API üzer
 Kart import uçlarında ham hata ve kart no gösterimi kaldırıldı. Geçici SQLite 2 PASS. Temiz kaynak kopyasında TypeScript ve Vite derlemesi PASS. PostgreSQL, gerçek cihaz ve canlı Web kabulü açık.
 
 29 Kasım 2026 PostgreSQL kabulü: ayrı, geçici PostgreSQL 18 sürecinde öğrenci Excel ve kart import testleri 5 PASS. Geçici DB ve süreç test sonunda kapatıldı. Sonraki iç iş eski XLS bağımlılığını ve dosya biçimi sözleşmesini doğrulamak. Canlı sunucu ve KVKK işletme kabulleri açık.
+
+### 29 Kasım 2026 — Eski XLS için izole doğrulama (WIP)
+
+Geçici paket dizinindeki xlrd 2.0.2 ile sentetik XLS, mevcut eski öğrenci import API'sinde sınandı. SQLite 1 PASS. Sağlık sütunu reddedildi ve geçerli kaydın numarasındaki baştaki sıfırlar korundu. Üretim bağımlılığı ve Web dosya biçimi sözleşmesi henüz değişmedi. Test başında birincil pencere %99, sonuçta %100. Sonraki kontrol izin verirse legacy API için xlrd pinini yayımla ve PostgreSQL varyantını doğrula.
