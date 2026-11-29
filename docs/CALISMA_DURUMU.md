@@ -1444,3 +1444,7 @@ Sıradaki doğrulama PostgreSQL üzerinde Excel ve kart içe aktarma testleri. E
 ### 29 Kasım 2026 — Eski XLS için izole doğrulama (WIP)
 
 Geçici paket dizinindeki xlrd 2.0.2 ile sentetik XLS, mevcut eski öğrenci import API'sinde sınandı. SQLite 1 PASS. Sağlık sütunu reddedildi ve geçerli kaydın numarasındaki baştaki sıfırlar korundu. Üretim bağımlılığı ve Web dosya biçimi sözleşmesi henüz değişmedi. Test başında birincil pencere %99, sonuçta %100. Sonraki kontrol izin verirse legacy API için xlrd pinini yayımla ve PostgreSQL varyantını doğrula.
+
+### 29 Kasım 2026 — Eski XLS API bağımlılığı ve kabulü (WIP)
+
+`4b02f4986ac06bc8cc4cc16c1a63a7bfa8132474` eski öğrenci API'si için üretimde xlrd 2.0.2 kullanır. Test bağımlılığı xlwt sentetik dosyayı bellekte üretir. Hedefli API kontrolü geçici SQLite 1 PASS ve PostgreSQL 18 1 PASS. Sağlık sütunu kayıt öncesinde reddedildi ve öğrenci numarasının baştaki sıfırları korundu. Ortak Web içe aktarma API'si XLSX/CSV sözleşmesini korur. Canlı kullanım doğrulanmadı. Sıradaki iç iş kurum kimlik numarası değiştirme yetkisini daraltmak ve Web formunu buna uydurmak.
