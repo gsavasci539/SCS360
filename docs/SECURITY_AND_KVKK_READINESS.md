@@ -380,3 +380,16 @@ Ortak içe aktarma yolu uzantıya göre okuyucu seçer, satır ve arşiv sınır
 ## 29 Kasım 2026 — Makbuz ve erişim kayıtlarında veri minimizasyonu (WIP)
 
 Genel Web makbuzları kurum TCKN/VKN alanını işleme ve görüntüleme kapsamından çıkarır. Makbuz DTO'su öğrenci önizlemesi için yeterli olduğundan profil isteği kaldırıldı. API uygulama kayıtlarında rota şablonu tutulur. Uygulama başlangıcında Uvicorn ham erişim kaydı kapalıdır. İki Nginx erişim logu URL, sorgu ve referrer yerine yöntem, durum, süre, istek kimliği ve bağlantı IP'sini yazar. Geçici ve sentetik kontroller geçti. Üretim Nginx hata logu, dış proxy/WAF, APM ve erişim kayıtlarının saklama süresi ile erişim yetkisi doğrulanmadı.
+
+## 29 Kasım 2026 — TCKN/VKN yaşam döngüsü ve KVKK kabulü (WIP)
+
+Kurum kaydında TCKN/VKN kaldırıldığında iki depolama alanı temizlenir. Denetim olayında değer, şifreli kopya ve parmak izi bulunmaz. Aktör, kapsam ve zaman izlenebilir. İşlem uygulama kaydıyla sınırlıdır. Yedek, replika, dosya, log veya sağlayıcı kopyaları ayrı doğrulanır.
+
+| Kontrol | Üretim kabulünde gereken kanıt |
+| --- | --- |
+| KVKK md. 4–6, veri ihtiyacı ve işleme şartı | Kurum kimlik numarası, SaaS ödeme formundaki alıcı numarası, öğrenci ve sağlık alanları için ayrı amaç, işleme şartı ve minimum alan listesi. TCKN yerine kullanılabilen yöntemler, veri sorumlusu ve veri işleyenin rolü ve onay kaydı. |
+| KVKK md. 7 ve İmha Yönetmeliği | TCKN tutma gerekçesi ve süresi, ilgili kayıt ortamları, işleme şartları sona erince işlem kararı, yedek ve sağlayıcı kopyaları ile geri yükleme sonrası kontrol. İmha işlemi kayıtlarına en az üç yıllık saklama uygulanır. Bu süre TCKN alanının saklama süresini belirlemez. |
+| KVKK md. 8–9, aktarım | Gerçek alıcı sağlayıcı, gönderilen alanlar, aktarım amacı ve dayanak, saklama ve silme sözleşmesi, alıcı yurt dışındaysa ilgili aktarım koşulları. |
+| KVKK md. 10–13, aydınlatma, haklar ve güvenlik | Onaylı aydınlatma metni ve doğrulanmış başvuru kanalı. İlgili kişi talebinde kimlik ve yetki kontrolü. APM ve güvenlik kayıtlarına erişim, süre ve silme kanıtı. İhlal planı kapsamında öğrenme zamanı ve Kurula bildirim tatbikatı. |
+
+İşleme dayanakları, süreler ve iletişim kanalı veri sorumlusu tarafından süreç bazında onaylanır. Canlı KVKK kabulü açık. [6698 sayılı Kanun](https://www.kvkk.gov.tr/Icerik/6649/Personal-Data-Protection-Law), [İmha Yönetmeliği](https://www.kvkk.gov.tr/Icerik/5441/KISISEL-VERILERIN-SILINMESI-YOK-EDILMESI-VEYA-ANONIM-HALE-GETIRILMESI-HAKKINDA-YONETMELIK), [T.C. Kimlik Numarası Rehberi](https://www.kvkk.gov.tr/Icerik/7798/Turkiye-Cumhuriyeti-Kimlik-Numaralarinin-Islenmesi-Hakkinda-Rehber) ve [İhlal Bildirimi Kararı](https://www.kvkk.gov.tr/Icerik/5362/Veri-Ihlali-Bildirimi).

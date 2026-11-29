@@ -1459,3 +1459,9 @@ Geçici paket dizinindeki xlrd 2.0.2 ile sentetik XLS, mevcut eski öğrenci imp
 ### 29 Kasım 2026 — Web ve native oturum uyumluluğu (WIP)
 
 `c685c4b6487aebde41feef816b1dbd374ab049f2` aynı sentetik öğretmen hesabıyla gerçek API oturumlarını sınar. Web giriş, Secure/HttpOnly cookie, CSRF ile profil yazma, oturum yenileme ve çıkış geçti. Native Bearer giriş, profil yazma ve Web çıkışından sonra token yenileme geçti. İki istemci aynı kurum ve şube kapsamına erişti ve kurum dışı öğrenci kaydı reddedildi. Geçici SQLite 1 PASS, ayrı geçici PostgreSQL 18 1 PASS. İstemci veya oturum davranışı değiştirilmedi. Gerçek tarayıcı HTTPS/ingress ve fiziksel Android APK ile uçtan uca giriş, yenileme ve yetkili ekran kabulü açık. Mobil kaynak dalı bu adımda değişmedi.
+
+### 29 Kasım 2026 — TCKN/VKN kaldırma denetimi (WIP)
+
+`5cea10a7eee029741a2a00b550f21028f51b3902` mevcut yetkili kurum güncellemesinde TCKN/VKN kaldırılınca şifreli alanı ve arama parmak izini temizler ve ayrı bir denetim olayı tutar. Olayda aktör, kurum ve zaman bulunur. Değer, şifreli kopya veya parmak izi kayda yazılmaz. Aynı kaldırma isteğinin tekrarı yeni kaldırma olayı üretmez. Alan gönderilmezse kayıt korunur. Geçici SQLite ve ayrı PostgreSQL 18'de TCKN oluşturma/kaldırma odaklı 4 PASS. Mevcut API sözleşmesi ve oturum yöntemleri korundu. Bu yalnız uygulama tablosu ve ilgili olay kaydını kapsar.
+
+Sıradaki dış kabul: veri sorumlusunun işleme amaçları/dayanakları, saklama ve imha süreleri, sağlayıcıya aktarım, yedek kurtarma, ilgili kişi başvuruları ve log erişimi için kararlarını onaylamak. Staging ingress, APM ve fiziksel Android kabulü açık.

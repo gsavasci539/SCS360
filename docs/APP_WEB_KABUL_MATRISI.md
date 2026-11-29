@@ -705,3 +705,7 @@ Web makbuzu ek öğrenci profil sorgusu açmıyor ve genel şablonlar kurum kiml
 ### 29 Kasım 2026 — Web ve native oturum uyumluluğu (WIP)
 
 `c685c4b6487aebde41feef816b1dbd374ab049f2` aynı sentetik öğretmen hesabıyla gerçek API oturumlarını sınar. Web giriş, Secure/HttpOnly cookie, CSRF ile profil yazma, oturum yenileme ve çıkış geçti. Native Bearer giriş, profil yazma ve Web çıkışından sonra token yenileme geçti. İki istemci aynı kurum ve şube kapsamına erişti ve kurum dışı öğrenci kaydı reddedildi. Geçici SQLite 1 PASS, ayrı geçici PostgreSQL 18 1 PASS. İstemci veya oturum davranışı değiştirilmedi. Gerçek tarayıcı HTTPS/ingress ve fiziksel Android APK ile uçtan uca giriş, yenileme ve yetkili ekran kabulü açık. Mobil kaynak dalı bu adımda değişmedi.
+
+### Güvenlik WIP — TCKN/VKN kaldırma izi (29.11.2026)
+
+Uygulamada şifreli alan ve parmak izi kaldırılır. Denetim izi değer içermez ve tekrarda çoğalmaz. Geçici SQLite ve PostgreSQL'de oluşturma ve kaldırma 4 PASS. Yedek, sağlayıcı ve canlı KVKK kabulü açık.
