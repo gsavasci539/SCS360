@@ -241,6 +241,29 @@ def test_public_nginx_emits_a_single_authoritative_security_header_set():
         assert config.count(f"proxy_hide_header {header};") == 1
 
 
+@pytest.mark.parametrize(
+    ("path", "api_routes"),
+    [
+        ("nginx/default.conf", ("~^/api(?:/|$)", "/health", "/ready")),
+        ("frontend/nginx.conf", ("~^/api(?:/|$)",)),
+    ],
+)
+def test_nginx_applies_a_strict_content_security_policy_to_api_paths(path, api_routes):
+    repo_root = Path(__file__).resolve().parents[3]
+    config = (repo_root / path).read_text(encoding="utf-8")
+    policy_map = config.split("map $uri $scs_content_security_policy {", 1)[1].split("}", 1)[0]
+    api_policy = (
+        "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
+        "form-action 'none'; object-src 'none'"
+    )
+
+    for route in api_routes:
+        assert f'{route} "{api_policy}";' in policy_map
+    assert 'default "default-src \'self\';' in policy_map
+    assert "add_header Content-Security-Policy $scs_content_security_policy always;" in config
+    assert config.count("proxy_hide_header Content-Security-Policy;") == 1
+
+
 def test_public_nginx_rejects_unknown_host_headers():
     repo_root = Path(__file__).resolve().parents[3]
     config = (repo_root / "nginx" / "default.conf").read_text(encoding="utf-8")
