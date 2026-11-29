@@ -1438,3 +1438,5 @@ RFID ve kart no içe aktarma hataları kart numarasını veya ham veri tabanı h
 İlk TypeScript kontrolünden sonra temiz dal kopyasında kalan üç kullanılmayan import kaldırıldı. Kod `5c3063facf6f513b28249e9105a4ba526d647702` ile izole kaynak kopyasında app/node TypeScript ve Vite üretim derlemesi PASS. Başka yerel değişiklikler derleme kapsamına alınmadı.
 
 Sıradaki doğrulama PostgreSQL üzerinde Excel ve kart içe aktarma testleri. Eski XLS için üretim okuyucusu ve destek kararı, canlı Nginx/TLS, security.txt iletişim kanalı, TCKN işleme/saklama/silme ve KVKK işletme kabulü açık.
+
+29 Kasım 2026 PostgreSQL kabulü: ayrı, geçici PostgreSQL 18 sürecinde öğrenci Excel ve kart import testleri 5 PASS. Geçici DB ve süreç test sonunda kapatıldı. Sonraki iç iş eski XLS bağımlılığını ve dosya biçimi sözleşmesini doğrulamak. Canlı sunucu ve KVKK işletme kabulleri açık.

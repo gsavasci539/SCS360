@@ -687,3 +687,5 @@ Ortak CSV/XLSX sınırları ve sağlık sütunu retleri geçici SQLite API üzer
 ### Güvenlik WIP — Kart import ve temiz Web derlemesi (29.11.2026)
 
 Kart import uçlarında ham hata ve kart no gösterimi kaldırıldı. Geçici SQLite 2 PASS. Temiz kaynak kopyasında TypeScript ve Vite derlemesi PASS. PostgreSQL, gerçek cihaz ve canlı Web kabulü açık.
+
+29 Kasım 2026 PostgreSQL kabulü: ayrı, geçici PostgreSQL 18 sürecinde öğrenci Excel ve kart import testleri 5 PASS. Geçici DB ve süreç test sonunda kapatıldı. Sonraki iç iş eski XLS bağımlılığını ve dosya biçimi sözleşmesini doğrulamak. Canlı sunucu ve KVKK işletme kabulleri açık.
