@@ -333,7 +333,7 @@ export function ResourceListPage({
           title:
             "Öğrenci İçe Aktarma",
           description:
-            "Excel dosyasından öğrenci bilgilerini toplu olarak içe aktarın.",
+            "Öğrenci kayıt bilgilerini içe aktarın. Birden fazla şubeye erişiminiz varsa şube adını yazın.",
           templateColumns: [
             {
               key: "first_name",
@@ -361,18 +361,13 @@ export function ResourceListPage({
               required: false,
             },
             {
-              key: "address",
-              label: "Adres",
+              key: "branch_name",
+              label: "Şube Adı",
               required: false,
             },
             {
-              key: "phone",
-              label: "Telefon",
-              required: false,
-            },
-            {
-              key: "email",
-              label: "E-posta",
+              key: "class_name",
+              label: "Sınıf Adı",
               required: false,
             },
           ],

@@ -1,8 +1,14 @@
 import { Upload, FileSpreadsheet, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { Modal } from "./ui";
 import { useToast } from "./Toast";
 import { api, apiMessage } from "../lib/api";
+import type { ApiResponse } from "../types/api";
+
+interface ImportResult {
+  imported: number;
+  errors: unknown[];
+}
 
 interface ExcelImportProps {
   open: boolean;
@@ -17,40 +23,46 @@ interface ExcelImportProps {
 export function ExcelImport({ open, onClose, onSuccess, endpoint, title, description, templateColumns }: ExcelImportProps) {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0];
-    if (selectedFile) {
-      const validTypes = [
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "application/vnd.ms-excel"
-      ];
-      if (!validTypes.includes(selectedFile.type) && !selectedFile.name.endsWith(".xlsx") && !selectedFile.name.endsWith(".xls")) {
-        showToast("Geçersiz dosya", "Lütfen Excel dosyası (.xlsx veya .xls) yükleyin.", "error");
-        return;
-      }
-      setFile(selectedFile);
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = event.currentTarget.files?.[0];
+    if (!selected) return;
+    setResult(null);
+    if (!/\.(xlsx|csv)$/i.test(selected.name)) {
+      event.currentTarget.value = "";
+      showToast("Geçersiz dosya", "Excel (.xlsx) veya CSV dosyası seçin.", "error");
+      return;
     }
+    setFile(selected);
   };
 
   const handleUpload = async () => {
-    if (!file) return;
+    if (!file || uploading) return;
 
     setUploading(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
 
-      await api.post(endpoint, formData, {
-        headers: {
-          "Content-Type": "multipart/form-data"
-        }
-      });
-
-      showToast("İçe aktarma başarılı", "Veriler başarıyla içe aktarıldı.");
+      const { data } = await api.post<ApiResponse<ImportResult>>(endpoint, formData);
+      const response = data?.data;
+      if (!data?.success || !response || !Number.isInteger(response.imported) || response.imported < 0 || !Array.isArray(response.errors)) {
+        setFile(null);
+        setResult("İçe aktarma sonucu doğrulanamadı. Yeniden yüklemeden önce listeyi kontrol edin.");
+        return;
+      }
+      const { imported, errors } = response;
+      setFile(null);
+      if (imported > 0) onSuccess();
+      if (errors.length > 0 || imported === 0) {
+        setResult(`${imported} kayıt içe aktarıldı. ${errors.length} satır içe aktarılamadı.`);
+        return;
+      }
+      showToast("İçe aktarma tamamlandı", `${imported} kayıt içe aktarıldı.`);
       onClose();
-      onSuccess();
     } catch (e) {
       showToast("İçe aktarma başarısız", apiMessage(e), "error");
     } finally {
@@ -59,13 +71,14 @@ export function ExcelImport({ open, onClose, onSuccess, endpoint, title, descrip
   };
 
   const downloadTemplate = () => {
-    const headers = templateColumns.map(col => col.label).join(",");
-    const content = headers;
-    const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+    const headers = templateColumns.map(col => col.key).join(",");
+    const blob = new Blob([headers + "\r\n"], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    link.href = url;
     link.download = `${title.replace(/\s+/g, "_").toLowerCase()}_template.csv`;
     link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
   return (
@@ -98,31 +111,35 @@ export function ExcelImport({ open, onClose, onSuccess, endpoint, title, descrip
       }
     >
       <div style={{ padding: "20px 0" }}>
+        {result && <p role="status">{result}</p>}
         {!file ? (
-          <div
-            style={{
-              border: "2px dashed var(--line)",
-              borderRadius: 12,
-              padding: "40px",
-              textAlign: "center",
-              cursor: "pointer",
-              transition: "all 0.2s"
-            }}
-            onClick={() => document.getElementById("excel-upload")?.click()}
-            onMouseEnter={(e) => e.currentTarget.style.borderColor = "var(--brand)"}
-            onMouseLeave={(e) => e.currentTarget.style.borderColor = "var(--line)"}
-          >
-            <Upload size={32} style={{ color: "var(--muted)", marginBottom: 12 }} />
-            <p style={{ color: "var(--muted)", marginBottom: 8 }}>
-              Excel dosyasını buraya sürükleyin veya tıklayın
-            </p>
-            <small style={{ color: "var(--muted)" }}>
-              .xlsx veya .xls formatında dosya yükleyin
-            </small>
+          <div>
+            <button
+              type="button"
+              disabled={uploading}
+              style={{
+                border: "2px dashed var(--line)",
+                borderRadius: 12,
+                padding: "40px",
+                width: "100%",
+                background: "transparent",
+                textAlign: "center",
+                cursor: "pointer",
+                transition: "all 0.2s"
+              }}
+              onClick={() => fileInput.current?.click()}
+              onMouseEnter={(e) => e.currentTarget.style.borderColor = "var(--brand)"}
+              onMouseLeave={(e) => e.currentTarget.style.borderColor = "var(--line)"}
+            >
+              <Upload size={32} style={{ color: "var(--muted)", marginBottom: 12 }} />
+              <span style={{ display: "block", color: "var(--muted)", marginBottom: 8 }}>Dosya seçin</span>
+              <small style={{ color: "var(--muted)" }}>Excel (.xlsx) veya CSV (.csv)</small>
+            </button>
             <input
-              id="excel-upload"
+              ref={fileInput}
+              aria-label="İçe aktarılacak dosya"
               type="file"
-              accept=".xlsx,.xls"
+              accept=".xlsx,.csv"
               onChange={handleFileChange}
               style={{ display: "none" }}
             />
