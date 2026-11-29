@@ -141,3 +141,22 @@ async def test_application_validation_response_hides_unknown_field_names():
     assert response.json()["detail"] == [{"loc": ["body"], "msg": "Extra inputs are not permitted", "type": "extra_forbidden"}]
     assert "private-key@example.invalid" not in response.text
     assert "private input" not in response.text
+
+
+def test_uvicorn_does_not_repeat_sensitive_asgi_exception_details(caplog):
+    import logging
+    from app.core.middleware import setup_logging
+
+    setup_logging()
+    logger = logging.getLogger("uvicorn.error")
+    with caplog.at_level(logging.INFO, logger="uvicorn.error"):
+        try:
+            raise RuntimeError("private-request-context")
+        except RuntimeError:
+            logger.error("Exception in ASGI application\n", exc_info=True)
+        logger.info("Server shutdown complete")
+
+    assert "ASGI request failed" in caplog.text
+    assert "Server shutdown complete" in caplog.text
+    assert "private-request-context" not in caplog.text
+    assert "Traceback" not in caplog.text

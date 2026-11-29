@@ -36,6 +36,22 @@ def _log_route(request: Request) -> str:
     return getattr(request.scope.get("route"), "path", None) or "[unmatched]"
 
 
+class _ASGIExceptionLogFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        # Starlette re-raises request exceptions after returning the safe 500.
+        # Uvicorn's second log must not serialize request or database details.
+        if record.msg == "Exception in ASGI application\n":
+            record.msg = "ASGI request failed; see application diagnostics"
+            record.args = ()
+            record.exc_info = None
+            record.exc_text = None
+            record.stack_info = None
+        return True
+
+
+_asgi_exception_log_filter = _ASGIExceptionLogFilter()
+
+
 def setup_logging() -> None:
     structlog.configure(
         processors=[
@@ -50,6 +66,7 @@ def setup_logging() -> None:
         cache_logger_on_first_use=True,
     )
     logging.basicConfig(format="%(message)s", level=logging.INFO)
+    logging.getLogger("uvicorn.error").addFilter(_asgi_exception_log_filter)
 
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
