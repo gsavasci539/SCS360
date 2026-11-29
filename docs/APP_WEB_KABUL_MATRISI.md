@@ -728,3 +728,9 @@ Uygulamada şifreli alan ve parmak izi kaldırılır. Denetim izi değer içerme
 `946d9b212873a87e5fce4b031cb0bfb2072a5034` yeni jeton ve kuyruk işinde aynı oluşturulma anını kullanır. Bekleyen parola sıfırlama işi bir saat dolduğunda yeniden deneme zamanı ötelenmiş olsa bile gönderilmeden iptal edilir, bağlantı gövdesi temizlenir ve kuyruk kilidi bırakılır. İki elle yeniden deneme ucu da süresi geçmiş veya temizlenmiş bağlantıyı reddeder. Geçerli bağlantının gönderimi ve geçici hatada yeniden denenmesi korunur. Sahte sağlayıcı ve ayrı geçici SQLite/PostgreSQL 18 ile 4 PASS. Canlı veri veya e-posta kullanılmadı.
 
 Sıradaki iç iş eski FAILED/SENT kayıtlarında kalmış parola sıfırlama gövdeleri için sınırlı, kilit güvenli temizlik tasarımı ve geçici DB testi. Yedek, sağlayıcı saklama politikası ve canlı kabul açık.
+
+### 29 Kasım 2026 — Eski reset kayıtları (WIP)
+
+`59ff7dbf67990340cbb160b38fdc259b6f74d8b5` eski SENT/FAILED/CANCELLED parola sıfırlama gövdelerini bir saat sonra en fazla 20 satırlık gruplarla temizler. Aktif kilitli ve yeni kayıtlar ile diğer bildirimler korunur. Gönderim durumu değişmez. Geçici SQLite 1 PASS. PostgreSQL ve canlı worker kabulü açık.
+
+Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesinde source map kapalı ayarını açıkça belirtmek, proxy üzerinden .map dosyalarını engellemek ve JS çalışırken source map yayınlanmadığını doğrulamak. Tarayıcıya gönderilen çalıştırılabilir kod Inspect ile görülebilir.
