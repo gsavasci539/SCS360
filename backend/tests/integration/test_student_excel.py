@@ -1,9 +1,10 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from io import BytesIO
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
+from sqlalchemy import select
 
-from app.infrastructure.models.models import Branch, Permission, Role, Student, User
+from app.infrastructure.models.models import Branch, ClassRoom, GenderType, Permission, Role, Student, User
 from test_material_files import headers, materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
 
@@ -48,3 +49,67 @@ async def test_student_excel_exports_only_scoped_roster_columns(materials_client
         assert all("Synthetic private health note" not in row for row in rows)
     finally:
         workbook.close()
+
+
+def excel_upload(columns, rows):
+    workbook = Workbook()
+    workbook.active.append(columns)
+    for row in rows:
+        workbook.active.append(row)
+    contents = BytesIO()
+    workbook.save(contents)
+    workbook.close()
+    return {"file": ("registry.xlsx", contents.getvalue(),
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
+
+
+async def test_student_excel_imports_scoped_roster_and_refuses_health_columns(materials_client):
+    client, sessions, data = materials_client
+    org_id, branch_id = data["org"].id, data["branch"].id
+    class_id = data["classroom"].id
+    async with sessions() as db:
+        role = Role(name="Test importer", slug="staff", organization_id=org_id, permissions=[
+            Permission(code="students.import", name="Import students", module="students"),
+        ])
+        importer = User(first_name="Roster", last_name="Importer", email="roster-import@test.invalid",
+            password_hash="unused", organization_id=org_id, branches=[await db.get(Branch, branch_id)], roles=[role])
+        other_branch = Branch(name="Other branch", organization_id=org_id)
+        db.add_all([importer, other_branch])
+        await db.flush()
+        other_class = ClassRoom(name="Unassigned class", organization_id=org_id, branch_id=other_branch.id)
+        db.add(other_class)
+        await db.commit()
+
+    url = "/api/students/import-excel"
+    columns = ("student_number", "first_name", "last_name", "class_id", "branch_id", "birth_date", "gender")
+    accepted_row = ("00012", "Local", "Student", str(class_id), None, date(2010, 6, 15), "female")
+    payload = excel_upload(columns, [
+        accepted_row,
+        ("00013", "Other", "Branch", str(other_class.id), str(other_branch.id), None, None),
+        ("00014", "", "Incomplete", str(class_id), str(branch_id), None, None),
+        ("00015", "Next", "Student", str(class_id), str(branch_id), None, None),
+    ])
+    assert (await client.post(url, files=payload, headers=headers(data["user"]))).status_code == 403
+    authorization = headers(importer)
+    rejected_number = "00016"
+    for health_header in ("allergies", " Sağlık Notu ", "BLOOD-GROUP"):
+        rejected = await client.post(url, headers=authorization, files=excel_upload((*columns, health_header), [
+            (rejected_number, *accepted_row[1:], "Synthetic private health note"),
+        ]))
+        assert rejected.status_code == 400
+        assert rejected.json()["detail"] == "Öğrenci Excel dosyası sağlık bilgisi sütunları içeremez."
+        assert "Synthetic private health note" not in rejected.text
+
+    response = await client.post(url, files=payload, headers=authorization)
+    assert response.status_code == 200
+    result = response.json()["data"]
+    assert (result["total_rows"], result["imported"], result["failed"]) == (4, 2, 2)
+    assert [row["row"] for row in result["errors"]] == [3, 4]
+    async with sessions() as db:
+        imported = (await db.scalars(select(Student).where(Student.student_number.is_not(None)))).all()
+    students = {student.student_number: student for student in imported}
+    assert set(students) == {"00012", "00015"}
+    assert students["00012"].birth_date == date(2010, 6, 15)
+    assert students["00012"].gender is GenderType.FEMALE
+    assert all(student.organization_id == org_id and student.branch_id == branch_id and student.class_id == class_id
+        and student.created_by == importer.id and student.health_notes is None for student in imported)

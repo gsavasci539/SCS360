@@ -15,7 +15,7 @@ from app.core.permissions import require_permission, PermissionChecker
 from app.core.responses import success_response
 from app.domain.entities.user import User
 from app.core.tenant import TenantContext
-from app.infrastructure.models.models import Student, Branch, ClassRoom
+from app.infrastructure.models.models import Branch, ClassRoom, GenderType, Student, StudentStatus
 from app.core.student_access import accessible_student_ids, require_student_access
 from app.core.tenant_guard import scope_filters
 
@@ -150,6 +150,12 @@ async def delete_student(
 
 # ==================== Excel Import/Export Endpoints ====================
 
+_EXCEL_STUDENT_HEALTH_HEADERS = {
+    "allergy", "allergies", "blood_group", "blood_type", "health_notes",
+    "alerji", "alerjiler", "kan_grubu", "sağlik_notu", "sağlik_notlari",
+}
+
+
 @router.post("/import-excel")
 @require_permission("students.import")
 async def import_students_excel(
@@ -157,13 +163,20 @@ async def import_students_excel(
     db: AsyncSession = Depends(get_db, scope="function"),
     tenant: TenantContext = Depends(get_tenant_context),
 ):
-    """Import students from Excel file"""
+    """Import general student roster data from Excel."""
     import pandas as pd
     import io
+
+    from app.application.services.import_service import required
+
+    if not tenant.organization_id:
+        raise HTTPException(status_code=403, detail="Önce kurum çalışma alanı seçilmelidir")
     
     # Validate file type
-    if not (file.filename or "").lower().endswith((".xlsx", ".xls")):
+    filename = (file.filename or "").lower()
+    if not filename.endswith((".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Sadece Excel dosyaları (.xlsx, .xls) yüklenebilir")
+    modern_workbook = filename.endswith(".xlsx")
     
     try:
         from app.core.config import get_settings
@@ -172,7 +185,7 @@ async def import_students_excel(
         contents = await file.read(max_upload_size + 1)
         if len(contents) > max_upload_size:
             raise HTTPException(status_code=413, detail="İçe aktarma dosyası boyut sınırını aşıyor")
-        if (file.filename or "").lower().endswith(".xlsx"):
+        if modern_workbook:
             try:
                 with ZipFile(io.BytesIO(contents)) as workbook:
                     members = workbook.infolist()
@@ -184,7 +197,13 @@ async def import_students_excel(
             except (BadZipFile, OSError, ValueError):
                 raise HTTPException(status_code=400, detail="Excel dosyası okunamadı") from None
         try:
-            df = pd.read_excel(io.BytesIO(contents))
+            df = pd.read_excel(
+                io.BytesIO(contents),
+                engine="openpyxl" if modern_workbook else "xlrd",
+                dtype=str,
+                keep_default_na=False,
+                nrows=5001,
+            )
         except Exception as exc:
             import logging
             logging.getLogger(__name__).warning(
@@ -194,8 +213,12 @@ async def import_students_excel(
 
         if len(df) > 5000:
             raise HTTPException(status_code=413, detail="Bir dosyada en fazla 5000 satır içe aktarılabilir")
-        if not tenant.organization_id:
-            raise HTTPException(status_code=403, detail="Önce kurum çalışma alanı seçilmelidir")
+        normalized_headers = {
+            "_".join(str(column).casefold().replace("ı", "i").replace("-", " ").split())
+            for column in df.columns
+        }
+        if normalized_headers & _EXCEL_STUDENT_HEALTH_HEADERS:
+            raise HTTPException(status_code=400, detail="Öğrenci Excel dosyası sağlık bilgisi sütunları içeremez.")
         
         # Validate required columns
         required_columns = ['student_number', 'first_name', 'last_name', 'class_id']
@@ -207,28 +230,24 @@ async def import_students_excel(
             )
         
         # Process students
-        from app.infrastructure.models.models import Student
         imported_students = []
         errors = []
         
         for index, row in df.iterrows():
             try:
                 async with db.begin_nested():
-                    class_id = UUID(str(row["class_id"])) if pd.notna(row["class_id"]) else None
+                    class_id = UUID(required(row, "class_id"))
                     classroom = (await db.execute(select(ClassRoom).where(
                         ClassRoom.id == class_id,
                         ClassRoom.organization_id == tenant.organization_id,
                         ClassRoom.deleted_at.is_(None),
                         ClassRoom.is_active.is_(True),
-                    ))).scalar_one_or_none() if class_id else None
+                    ))).scalar_one_or_none()
                     if classroom is None:
                         raise ValueError("class_unavailable")
 
-                    requested_branch_id = (
-                        UUID(str(row["branch_id"]))
-                        if "branch_id" in row and pd.notna(row["branch_id"])
-                        else classroom.branch_id
-                    )
+                    branch_value = row.get("branch_id", "").strip()
+                    requested_branch_id = UUID(branch_value) if branch_value else classroom.branch_id
                     branch = (await db.execute(select(Branch).where(
                         Branch.id == requested_branch_id,
                         Branch.organization_id == tenant.organization_id,
@@ -242,18 +261,18 @@ async def import_students_excel(
                     ):
                         raise ValueError("branch_unavailable")
 
+                    birth_date = row.get("birth_date", "").strip()
+                    gender = row.get("gender", "").strip()
                     new_student = Student(
-                        student_number=str(row["student_number"]),
-                        first_name=str(row["first_name"]),
-                        last_name=str(row["last_name"]),
+                        student_number=required(row, "student_number"),
+                        first_name=required(row, "first_name"),
+                        last_name=required(row, "last_name"),
                         class_id=classroom.id,
                         organization_id=tenant.organization_id,
                         branch_id=branch.id,
-                        birth_date=pd.to_datetime(row["birth_date"]) if "birth_date" in row and pd.notna(row["birth_date"]) else None,
-                        blood_group=str(row["blood_group"]) if "blood_group" in row and pd.notna(row["blood_group"]) else None,
-                        allergies=str(row["allergies"]) if "allergies" in row and pd.notna(row["allergies"]) else None,
-                        gender=str(row["gender"]) if "gender" in row and pd.notna(row["gender"]) else None,
-                        status="ACTIVE",
+                        birth_date=pd.to_datetime(birth_date).date() if birth_date else None,
+                        gender=GenderType(gender.upper()) if gender else None,
+                        status=StudentStatus.ACTIVE,
                         created_by=tenant.user_id,
                     )
                     db.add(new_student)
