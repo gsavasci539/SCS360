@@ -20,7 +20,6 @@ interface Receipt {
   student_number?: string;
   parent_name?: string;
   organization_name: string;
-  organization_tax_number?: string;
   organization_address?: string;
   organization_phone?: string;
   branch_name: string;
@@ -37,28 +36,31 @@ export function ReceiptPrintPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!id) {
+      setError("Makbuz bulunamadı.");
+      setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
     async function load() {
       setLoading(true);
       setError("");
+      setReceipt(null);
       try {
-        const response = await api.get<ApiResponse<Partial<Receipt> & Record<string, unknown>>>(`/receipts/${id}`);
+        const response = await api.get<ApiResponse<Partial<Receipt> & Record<string, unknown>>>(`/receipts/${id}`, { signal });
+        if (signal.aborted) return;
         const receiptRecord = response.data.data;
         if (!receiptRecord) throw new Error("Makbuz bulunamadı.");
 
         let payment: Record<string, unknown> = {};
         const paymentId = textValue(receiptRecord.payment_id, "");
         if (paymentId) {
-          const paymentResponse = await api.get<ApiResponse<Record<string, unknown>>>(`/payments/${paymentId}`);
+          const paymentResponse = await api.get<ApiResponse<Record<string, unknown>>>(`/payments/${paymentId}`, { signal });
           payment = paymentResponse.data.data || {};
         }
 
-        let student: Record<string, unknown> = {};
-        const studentId = textValue(payment.student_id || receiptRecord.student_id, "");
-        if (studentId) {
-          const studentResponse = await api.get<ApiResponse<Record<string, unknown>>>(`/students/${studentId}`);
-          student = studentResponse.data.data || {};
-        }
-
+        if (signal.aborted) return;
         setReceipt({
           id: textValue(receiptRecord.id, id || ""),
           payment_id: paymentId,
@@ -67,11 +69,10 @@ export function ReceiptPrintPage() {
           payment_date: textValue(payment.payment_date || receiptRecord.payment_date || receiptRecord.issued_at, ""),
           amount: Number(payment.amount || receiptRecord.amount || 0),
           payment_method: textValue(payment.payment_method || receiptRecord.payment_method),
-          student_name: textValue(receiptRecord.student_name, [student.first_name, student.last_name].map((value) => textValue(value, "")).filter(Boolean).join(" ") || "Öğrenci"),
-          student_number: textValue(receiptRecord.student_number || student.student_number, "") || undefined,
+          student_name: textValue(receiptRecord.student_name, "Öğrenci"),
+          student_number: textValue(receiptRecord.student_number, "") || undefined,
           parent_name: textValue(receiptRecord.parent_name, "") || undefined,
           organization_name: textValue(receiptRecord.organization_name, "Okul Yönetim Sistemi"),
-          organization_tax_number: textValue(receiptRecord.organization_tax_number, "") || undefined,
           organization_address: textValue(receiptRecord.organization_address, "") || undefined,
           organization_phone: textValue(receiptRecord.organization_phone, "") || undefined,
           branch_name: textValue(receiptRecord.branch_name, ""),
@@ -81,12 +82,13 @@ export function ReceiptPrintPage() {
           received_by: textValue(receiptRecord.received_by, "") || undefined,
         });
       } catch (err) {
-        setError(apiMessage(err));
+        if (!signal.aborted) setError(apiMessage(err));
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     }
     load();
+    return () => controller.abort();
   }, [id]);
 
   function handlePrint() {

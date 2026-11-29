@@ -17,7 +17,6 @@ interface PaymentReceiptProps {
     class_name?: string;
     branch_name: string;
     organization_name: string;
-    organization_tax_number?: string;
     organization_address?: string;
     organization_phone?: string;
     description?: string;
@@ -69,11 +68,6 @@ export function PaymentReceipt({ payment, onClose }: PaymentReceiptProps) {
           <h1 style={{ fontSize: "18px", fontWeight: "bold", margin: "0 0 5px", color: "#2d8f78" }}>
             {payment.organization_name}
           </h1>
-          {payment.organization_tax_number && (
-            <div style={{ fontSize: "11px", color: "#666", marginBottom: 3 }}>
-              Vergi No: {payment.organization_tax_number}
-            </div>
-          )}
           {payment.organization_address && (
             <div style={{ fontSize: "11px", color: "#666", marginBottom: 3 }}>
               {payment.organization_address}

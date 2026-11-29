@@ -23,7 +23,6 @@ interface GenericReceiptProps {
     payment_method: string;
     entity_info: {
       name: string;
-      tax_number?: string;
       address?: string;
       phone?: string;
     };
@@ -88,11 +87,6 @@ export function GenericReceipt({ receipt, onClose, type = "generic" }: GenericRe
           <h1 style={{ fontSize: "18px", fontWeight: "bold", margin: "0 0 5px", color: themeColor }}>
             {receipt.entity_info.name}
           </h1>
-          {receipt.entity_info.tax_number && (
-            <div style={{ fontSize: "11px", color: "#666", marginBottom: 3 }}>
-              Vergi No: {receipt.entity_info.tax_number}
-            </div>
-          )}
           {receipt.entity_info.address && (
             <div style={{ fontSize: "11px", color: "#666", marginBottom: 3 }}>
               {receipt.entity_info.address}
