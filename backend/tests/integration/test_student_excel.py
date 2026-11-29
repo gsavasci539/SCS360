@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime
 from io import BytesIO
 
+import xlwt
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import select
 
@@ -62,6 +63,48 @@ def excel_upload(columns, rows):
     workbook.close()
     return {"file": ("registry.xlsx", contents.getvalue(),
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
+
+
+def legacy_xls_upload(columns, row):
+    workbook = xlwt.Workbook()
+    sheet = workbook.add_sheet("Students")
+    for row_index, values in enumerate((columns, row)):
+        for column_index, value in enumerate(values):
+            sheet.write(row_index, column_index, value)
+    contents = BytesIO()
+    workbook.save(contents)
+    return {"file": ("registry.xls", contents.getvalue(), "application/vnd.ms-excel")}
+
+
+async def test_legacy_xls_student_import_preserves_roster_privacy(materials_client):
+    client, sessions, data = materials_client
+    org_id = data["org"].id
+    async with sessions() as db:
+        role = Role(name="Test XLS importer", slug="staff", organization_id=org_id, permissions=[
+            Permission(code=code, name=code, module="students") for code in ("students.import", "students.write")
+        ])
+        importer = User(first_name="Roster", last_name="Importer", email="legacy-xls@test.invalid",
+            password_hash="unused", organization_id=org_id, branches=[await db.get(Branch, data["branch"].id)], roles=[role])
+        db.add(importer)
+        await db.commit()
+
+    columns = ("student_number", "first_name", "last_name", "class_id")
+    row = ("00021", "Synthetic", "Student", str(data["classroom"].id))
+    url = "/api/students/import-excel"
+    rejected = await client.post(url, headers=headers(importer), files=legacy_xls_upload(
+        (*columns, "health_notes"), ("00022", *row[1:], "Synthetic private health note"),
+    ))
+    assert rejected.status_code == 400
+    assert "Synthetic private health note" not in rejected.text
+    unsupported = await client.post("/api/import/students", headers=headers(importer), files=legacy_xls_upload(columns, row))
+    assert unsupported.status_code == 400
+    assert unsupported.json()["detail"] == "İzin verilen dosya biçimleri .xlsx, .csv."
+    response = await client.post(url, headers=headers(importer), files=legacy_xls_upload(columns, row))
+    assert response.status_code == 200
+    assert response.json()["data"]["imported"] == 1
+    async with sessions() as db:
+        saved = (await db.scalars(select(Student).where(Student.student_number.in_(("00021", "00022"))))).all()
+    assert [(student.student_number, student.health_notes) for student in saved] == [("00021", None)]
 
 
 async def test_student_excel_imports_scoped_roster_and_refuses_health_columns(materials_client):
