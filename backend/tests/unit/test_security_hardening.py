@@ -224,6 +224,16 @@ def test_frontend_nginx_keeps_security_headers_on_immutable_assets():
         assert f"add_header {header} " in assets
 
 
+def test_frontend_nginx_does_not_serve_spa_fallback_as_security_txt():
+    repo_root = Path(__file__).resolve().parents[3]
+    config = (repo_root / "frontend" / "nginx.conf").read_text(encoding="utf-8")
+    security_txt = config.split("location = /.well-known/security.txt {", 1)[1].split("}", 1)[0]
+
+    assert "default_type text/plain;" in security_txt
+    assert "try_files $uri =404;" in security_txt
+    assert "/index.html" not in security_txt
+
+
 def test_public_nginx_emits_a_single_authoritative_security_header_set():
     repo_root = Path(__file__).resolve().parents[3]
     config = (repo_root / "nginx" / "default.conf").read_text(encoding="utf-8")
