@@ -715,3 +715,10 @@ Uygulamada şifreli alan ve parmak izi kaldırılır. Denetim izi değer içerme
 - Uvicorn, uygulamanın güvenli 500 yanıtından sonra yeniden yükselen ASGI hatasının ayrıntılarını loglamaz. Başlatma ve kapatma kayıtları korunur. Kod `7bf7cdf90cf395598254fc711a8e470accdf4281`. Hedefli birim 1 PASS. Ayrı yerel Uvicorn HTTP 500 ve log kontrolü PASS.
 - Parola sıfırlama bağlantısı iş başarıyla tamamlandığında gönderim gövdesinden temizlenir. Başarısız deneme geçerli yeniden deneme gövdesini korur. Kod `5dbfa1e5e8a3c11d5cc2e9d7d19adfc4b7c19b14`. Sahte sağlayıcı ve geçici SQLite/PostgreSQL 18: 2 PASS. Önceden gönderilmiş kayıtlar, bekleyen veya süresi dolmuş işler ve yedekler ayrı kabul gerektirir.
 - Sıradaki iş parola sıfırlama kuyruğunda süresi dolmuş bağlantılar için güvenli temizlik ve tekrar deneme kurallarını doğrulamak. Dış proxy, Nginx hata kayıtları, APM ve canlı KVKK kabulü açık.
+
+### 29 Kasım 2026 — Mobil bildirim ve tanı gizliliği (WIP)
+
+- Native Android `02b2a1f31adbafd930813f97faeb122584c77971`. FCM cihaz jetonu ve mesaj gövdesi uygulama loglarına yazılmaz. Yerel bildirim, kilit ekranı için genel önizleme kullanır. Uygulama içi ayrıntı ve tıklama yönü korunur. Oturum profili ve FCM ayarları bulut yedeği ve cihaz aktarımı dışında tutulur.
+- Kotlin app/test derlemesi ve hedefli Robolectric 1 PASS. Altı kanalın gizlilik ayarı, genel önizleme ve hedef ekrana giden PendingIntent doğrulandı. Fiziksel cihazda mevcut kanal ve kullanıcı ayarlarıyla, canlı FCM gönderimiyle ve APK kabulüyle doğrulama açık.
+- Expo `27f997fae50fd29b62c5d59c5f5ba90f33ae0c53`. Öğrenci/sınıf yanıt ve ham oturum hatası logları kaldırıldı. Tanı kaydı yöntem, durum, saat ve bilinen sabit uç adıyla sınırlı. İzole Node testi 2 PASS. Expo tam build ve cihaz doğrulaması açık.
+- SCS360Mobile `codex/source-sync-20261111` uzak SHA `02b2a1f31adbafd930813f97faeb122584c77971` doğrulandı. Sıradaki iç iş süresi dolmuş parola sıfırlama işinin gövdesini temizleme ve tekrar kuyruğa alınmasını güvenli biçimde engelleme. Canlı ingress ve KVKK kabulü açık.
