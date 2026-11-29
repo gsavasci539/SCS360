@@ -115,7 +115,8 @@ class PDFService:
             spaceAfter=10
         )
         elements.append(Paragraph(f"{organization_data.get('name', '')}", org_style))
-        elements.append(Paragraph(f"Vergi No: {organization_data.get('tax_number', '')}", org_style))
+        # Do not echo sensitive tax identifiers from generic organization data.
+        # An approved, audited official-document flow must add them explicitly.
         elements.append(Paragraph(f"Vergi Dairesi: {organization_data.get('tax_office', '')}", org_style))
         elements.append(Spacer(1, 20))
         
