@@ -709,3 +709,9 @@ Web makbuzu ek öğrenci profil sorgusu açmıyor ve genel şablonlar kurum kiml
 ### Güvenlik WIP — TCKN/VKN kaldırma izi (29.11.2026)
 
 Uygulamada şifreli alan ve parmak izi kaldırılır. Denetim izi değer içermez ve tekrarda çoğalmaz. Geçici SQLite ve PostgreSQL'de oluşturma ve kaldırma 4 PASS. Yedek, sağlayıcı ve canlı KVKK kabulü açık.
+
+### 29 Kasım 2026 — Uvicorn ve parola sıfırlama gizliliği (WIP)
+
+- Uvicorn, uygulamanın güvenli 500 yanıtından sonra yeniden yükselen ASGI hatasının ayrıntılarını loglamaz. Başlatma ve kapatma kayıtları korunur. Kod `7bf7cdf90cf395598254fc711a8e470accdf4281`. Hedefli birim 1 PASS. Ayrı yerel Uvicorn HTTP 500 ve log kontrolü PASS.
+- Parola sıfırlama bağlantısı iş başarıyla tamamlandığında gönderim gövdesinden temizlenir. Başarısız deneme geçerli yeniden deneme gövdesini korur. Kod `5dbfa1e5e8a3c11d5cc2e9d7d19adfc4b7c19b14`. Sahte sağlayıcı ve geçici SQLite/PostgreSQL 18: 2 PASS. Önceden gönderilmiş kayıtlar, bekleyen veya süresi dolmuş işler ve yedekler ayrı kabul gerektirir.
+- Sıradaki iş parola sıfırlama kuyruğunda süresi dolmuş bağlantılar için güvenli temizlik ve tekrar deneme kurallarını doğrulamak. Dış proxy, Nginx hata kayıtları, APM ve canlı KVKK kabulü açık.

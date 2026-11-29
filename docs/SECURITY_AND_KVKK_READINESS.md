@@ -393,3 +393,9 @@ Kurum kaydında TCKN/VKN kaldırıldığında iki depolama alanı temizlenir. De
 | KVKK md. 10–13, aydınlatma, haklar ve güvenlik | Onaylı aydınlatma metni ve doğrulanmış başvuru kanalı. İlgili kişi talebinde kimlik ve yetki kontrolü. APM ve güvenlik kayıtlarına erişim, süre ve silme kanıtı. İhlal planı kapsamında öğrenme zamanı ve Kurula bildirim tatbikatı. |
 
 İşleme dayanakları, süreler ve iletişim kanalı veri sorumlusu tarafından süreç bazında onaylanır. Canlı KVKK kabulü açık. [6698 sayılı Kanun](https://www.kvkk.gov.tr/Icerik/6649/Personal-Data-Protection-Law), [İmha Yönetmeliği](https://www.kvkk.gov.tr/Icerik/5441/KISISEL-VERILERIN-SILINMESI-YOK-EDILMESI-VEYA-ANONIM-HALE-GETIRILMESI-HAKKINDA-YONETMELIK), [T.C. Kimlik Numarası Rehberi](https://www.kvkk.gov.tr/Icerik/7798/Turkiye-Cumhuriyeti-Kimlik-Numaralarinin-Islenmesi-Hakkinda-Rehber) ve [İhlal Bildirimi Kararı](https://www.kvkk.gov.tr/Icerik/5362/Veri-Ihlali-Bildirimi).
+
+### 29 Kasım 2026 — Uvicorn ve parola sıfırlama gizliliği (WIP)
+
+- Uvicorn, uygulamanın güvenli 500 yanıtından sonra yeniden yükselen ASGI hatasının ayrıntılarını loglamaz. Başlatma ve kapatma kayıtları korunur. Kod `7bf7cdf90cf395598254fc711a8e470accdf4281`. Hedefli birim 1 PASS. Ayrı yerel Uvicorn HTTP 500 ve log kontrolü PASS.
+- Parola sıfırlama bağlantısı iş başarıyla tamamlandığında gönderim gövdesinden temizlenir. Başarısız deneme geçerli yeniden deneme gövdesini korur. Kod `5dbfa1e5e8a3c11d5cc2e9d7d19adfc4b7c19b14`. Sahte sağlayıcı ve geçici SQLite/PostgreSQL 18: 2 PASS. Önceden gönderilmiş kayıtlar, bekleyen veya süresi dolmuş işler ve yedekler ayrı kabul gerektirir.
+- Sıradaki iş parola sıfırlama kuyruğunda süresi dolmuş bağlantılar için güvenli temizlik ve tekrar deneme kurallarını doğrulamak. Dış proxy, Nginx hata kayıtları, APM ve canlı KVKK kabulü açık.

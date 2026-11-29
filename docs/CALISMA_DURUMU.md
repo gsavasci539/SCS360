@@ -1465,3 +1465,9 @@ Geçici paket dizinindeki xlrd 2.0.2 ile sentetik XLS, mevcut eski öğrenci imp
 `5cea10a7eee029741a2a00b550f21028f51b3902` mevcut yetkili kurum güncellemesinde TCKN/VKN kaldırılınca şifreli alanı ve arama parmak izini temizler ve ayrı bir denetim olayı tutar. Olayda aktör, kurum ve zaman bulunur. Değer, şifreli kopya veya parmak izi kayda yazılmaz. Aynı kaldırma isteğinin tekrarı yeni kaldırma olayı üretmez. Alan gönderilmezse kayıt korunur. Geçici SQLite ve ayrı PostgreSQL 18'de TCKN oluşturma/kaldırma odaklı 4 PASS. Mevcut API sözleşmesi ve oturum yöntemleri korundu. Bu yalnız uygulama tablosu ve ilgili olay kaydını kapsar.
 
 Sıradaki dış kabul: veri sorumlusunun işleme amaçları/dayanakları, saklama ve imha süreleri, sağlayıcıya aktarım, yedek kurtarma, ilgili kişi başvuruları ve log erişimi için kararlarını onaylamak. Staging ingress, APM ve fiziksel Android kabulü açık.
+
+### 29 Kasım 2026 — Uvicorn ve parola sıfırlama gizliliği (WIP)
+
+- Uvicorn, uygulamanın güvenli 500 yanıtından sonra yeniden yükselen ASGI hatasının ayrıntılarını loglamaz. Başlatma ve kapatma kayıtları korunur. Kod `7bf7cdf90cf395598254fc711a8e470accdf4281`. Hedefli birim 1 PASS. Ayrı yerel Uvicorn HTTP 500 ve log kontrolü PASS.
+- Parola sıfırlama bağlantısı iş başarıyla tamamlandığında gönderim gövdesinden temizlenir. Başarısız deneme geçerli yeniden deneme gövdesini korur. Kod `5dbfa1e5e8a3c11d5cc2e9d7d19adfc4b7c19b14`. Sahte sağlayıcı ve geçici SQLite/PostgreSQL 18: 2 PASS. Önceden gönderilmiş kayıtlar, bekleyen veya süresi dolmuş işler ve yedekler ayrı kabul gerektirir.
+- Sıradaki iş parola sıfırlama kuyruğunda süresi dolmuş bağlantılar için güvenli temizlik ve tekrar deneme kurallarını doğrulamak. Dış proxy, Nginx hata kayıtları, APM ve canlı KVKK kabulü açık.
