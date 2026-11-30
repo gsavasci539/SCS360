@@ -746,3 +746,6 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 
 - **1 Aralık 2026, izole dış HTTPS:** Genel güven zinciri, iki yerel Nginx katmanı, test giriş koruması, JS 200/.map 404, gerçek Web çerez ve mobil Bearer API oturumları geçti. Kaynak `e6dde6ba78ba3f80ad82bffa602fc05b5d4bfab5`. Native Android UI kabulü sürüyor.
+
+
+- **1 Aralık 2026, native Android dış oturum:** Android 16/API 36 ayrı test APK'sında güvenilir dış HTTPS giriş, öğretmen çalışma alanı, yeniden açılışta oturum ve yerel çıkış geçti. Aynı geçici ortamda Web ve mobil Bearer API de geçti. Mobil kaynak `02b2a1f31adbafd930813f97faeb122584c77971`. Fiziksel cihaz ve canlı yayın kabulü açık.
