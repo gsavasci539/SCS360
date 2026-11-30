@@ -1505,3 +1505,10 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Kurum PUT yanıtı, kimlik alanı gönderildiyse yalnız işlem onayı ekliyor. Genel yanıtların kimlik alanı boş kalıyor. Web, onayı ve öteki kayıt alanlarını kontrol ediyor. Mobil istemcinin kullandığı alanlar korunuyor.
 - İzole Vitest 5 PASS ve TypeScript PASS. Geçici SQLite 2 PASS, ayrı PostgreSQL 18 2 PASS. Kaynak SHA `624705580753ab0cc85ad4a62d6cc403f150fdfd`, `codex/source-sync-20261111`. Ana çalışma ağacındaki mevcut kaynak farklarına dokunulmadı. Aynı API ve Web sürümüyle staging HTTPS/oturum kabulü açık.
 - Sıradaki iç iş: kasa ve gider tekrar deneme kayıtlarında serbest metin ve kişisel alanların tarayıcıda tutulmasını, tekil işlem kurtarma sözleşmesini koruyarak azaltmanın yollarını incelemek.
+
+
+### 1 Aralık 2026 — İki Nginx katmanı üzerinden yerel HTTPS ve Web/mobil API oturumları
+
+- SCS360 `c3a269078fbdf18d509f9247aa466d6ac03b11d3` üretim Web paketi ve gerçek FastAPI uçları geçici SQLite, sağlayıcılar kapalı ve ayrı sentetik öğretmen hesabıyla loopback'te çalıştı. Nginx sertifika/host doğrulaması geçici yerel güven zinciriyle, Chromium ise yalnız yerel sertifikanın SPKI piniyle yürütüldü. Web çerezleri için staging Secure ayarı uygulandı. HSTS, CSP, nosniff, Server sürümünün gizlenmesi, normal JS 200 ve aynı paketin .map isteğinde 404 geçti.
+- Chromium gerçek giriş formu, öğretmen çalışma alanı, Secure/HttpOnly/SameSite=Lax çerezleri, /auth/me no-store ve aynı kurum/şube kapsamı, CSRF ile yenileme, dar ekranda yeniden yükleme ve Web çıkışı geçti. Web çıkışı ayrı mobil Bearer oturumunu kapatmadı. Mobil API giriş, /auth/me, yeni token ile yenileme ve test oturumundan çıkış geçti. Bu adım native APK çalıştırmadı.
+- Dış staging, gerçek TLS zinciri ve Android cihaz kabulü açık. Proje kaydında doğrulanmış dış staging adresi ve güvenli test hesabı erişimi bulunamadı. Sıradaki dış adım ayrı test ortamında HTTPS/ingress, iki oturum ve ayrı cihaz/profille APK giriş, yeniden açılış ve çıkış kabulü. Canlı dağıtım, cihaz ayarı, üretim hesabı veya gerçek işlem değişikliği yapılmadı.

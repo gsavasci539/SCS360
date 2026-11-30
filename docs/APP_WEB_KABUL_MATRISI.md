@@ -740,3 +740,6 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 
 - **1 Aralık 2026, kurum TCKN/VKN:** Web’de sekme/sayfa terkinde gizleme ve iptal, maskeli API kaydında değer içermeyen onay. Vitest 5 PASS, TS PASS, SQLite 2 PASS, PostgreSQL 2 PASS. Kaynak `624705580753ab0cc85ad4a62d6cc403f150fdfd`. Dış HTTPS ve oturum kabulü açık.
+
+
+- **1 Aralık 2026, oturum ve HTTPS:** Gerçek FastAPI + iki yerel Nginx katmanı + Chromium ile Web çerez oturumu ve ayrı mobil Bearer API akışı geçti. Test edilen kaynak `c3a269078fbdf18d509f9247aa466d6ac03b11d3`. Dış staging adresi/hesap erişimi, kamu TLS zinciri ve fiziksel Android kabulü açık.
