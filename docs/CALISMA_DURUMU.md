@@ -1490,3 +1490,10 @@ Sıradaki iç iş eski FAILED/SENT kayıtlarında kalmış parola sıfırlama g�
 `59ff7dbf67990340cbb160b38fdc259b6f74d8b5` eski SENT/FAILED/CANCELLED parola sıfırlama gövdelerini bir saat sonra en fazla 20 satırlık gruplarla temizler. Aktif kilitli ve yeni kayıtlar ile diğer bildirimler korunur. Gönderim durumu değişmez. Geçici SQLite 1 PASS. PostgreSQL ve canlı worker kabulü açık.
 
 Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesinde source map kapalı ayarını açıkça belirtmek, proxy üzerinden .map dosyalarını engellemek ve JS çalışırken source map yayınlanmadığını doğrulamak. Tarayıcıya gönderilen çalıştırılabilir kod Inspect ile görülebilir.
+
+
+### 30 Kasım 2026 — Web üretim kaynak haritaları
+
+- Vite üretim paketini küçültüyor ve kaynak haritası üretimini kapatıyor. Web Nginx ve dış proxy, statik veya SPA yanıtından önce `.map`, `.map.gz` ve `.map.br` isteklerine 404 dönüyor. API ile dış proxy'deki dosya uçları kendi konumlarında işleniyor.
+- İzole `tsc -b` ve Vite üretim derlemesi geçti. 104 JavaScript paketi, 0 harita ve 0 harita referansı. İki yerel Nginx katmanında yapılandırma, GET/HEAD, normal JS, SPA, sahte API ve dosya yönlendirmesi geçti. Chromium'da 1280 ve 390 px genişlikte ana sayfa ve giriş ekranı açıldı.
+- SCS360 kaynak SHA `d81988e9a810f931a2e648dabb24f36394367b67`, `codex/source-sync-20261111` dalında doğrulandı. Web kaynak kabulü yereldir. Sonraki adım, yetkili staging dağıtımı sonrasında aynı 404 ve oturum kontrollerini dış HTTPS uç noktasında doğrulamak. Canlı dağıtım ve KVKK kabulü açık.

@@ -734,3 +734,6 @@ Sıradaki iç iş eski FAILED/SENT kayıtlarında kalmış parola sıfırlama g�
 `59ff7dbf67990340cbb160b38fdc259b6f74d8b5` eski SENT/FAILED/CANCELLED parola sıfırlama gövdelerini bir saat sonra en fazla 20 satırlık gruplarla temizler. Aktif kilitli ve yeni kayıtlar ile diğer bildirimler korunur. Gönderim durumu değişmez. Geçici SQLite 1 PASS. PostgreSQL ve canlı worker kabulü açık.
 
 Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesinde source map kapalı ayarını açıkça belirtmek, proxy üzerinden .map dosyalarını engellemek ve JS çalışırken source map yayınlanmadığını doğrulamak. Tarayıcıya gönderilen çalıştırılabilir kod Inspect ile görülebilir.
+
+
+- **30 Kasım 2026, Web kaynak haritaları:** İzole üretim derlemesi, 104 JS paketinde harita/referans taraması, iki Nginx katmanında 404 ile API/statik yönlendirme ve dar/geniş Chromium ana sayfa/giriş kontrolü geçti. Kaynak SHA `d81988e9a810f931a2e648dabb24f36394367b67`. Staging HTTPS, gerçek oturum ve canlı kenar kabulü açık.
