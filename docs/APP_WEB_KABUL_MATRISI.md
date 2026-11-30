@@ -743,3 +743,6 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 
 - **1 Aralık 2026, oturum ve HTTPS:** Gerçek FastAPI + iki yerel Nginx katmanı + Chromium ile Web çerez oturumu ve ayrı mobil Bearer API akışı geçti. Test edilen kaynak `c3a269078fbdf18d509f9247aa466d6ac03b11d3`. Dış staging adresi/hesap erişimi, kamu TLS zinciri ve fiziksel Android kabulü açık.
+
+
+- **1 Aralık 2026, izole dış HTTPS:** Genel güven zinciri, iki yerel Nginx katmanı, test giriş koruması, JS 200/.map 404, gerçek Web çerez ve mobil Bearer API oturumları geçti. Kaynak `e6dde6ba78ba3f80ad82bffa602fc05b5d4bfab5`. Native Android UI kabulü sürüyor.
