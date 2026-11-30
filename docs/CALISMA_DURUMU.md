@@ -1497,3 +1497,11 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Vite üretim paketini küçültüyor ve kaynak haritası üretimini kapatıyor. Web Nginx ve dış proxy, statik veya SPA yanıtından önce `.map`, `.map.gz` ve `.map.br` isteklerine 404 dönüyor. API ile dış proxy'deki dosya uçları kendi konumlarında işleniyor.
 - İzole `tsc -b` ve Vite üretim derlemesi geçti. 104 JavaScript paketi, 0 harita ve 0 harita referansı. İki yerel Nginx katmanında yapılandırma, GET/HEAD, normal JS, SPA, sahte API ve dosya yönlendirmesi geçti. Chromium'da 1280 ve 390 px genişlikte ana sayfa ve giriş ekranı açıldı.
 - SCS360 kaynak SHA `d81988e9a810f931a2e648dabb24f36394367b67`, `codex/source-sync-20261111` dalında doğrulandı. Web kaynak kabulü yereldir. Sonraki adım, yetkili staging dağıtımı sonrasında aynı 404 ve oturum kontrollerini dış HTTPS uç noktasında doğrulamak. Canlı dağıtım ve KVKK kabulü açık.
+
+
+### 1 Aralık 2026 — Kurum kimlik numarası Web görünürlüğü ve kayıt onayı
+
+- Web, belge gizlendiğinde veya sayfadan ayrılındığında görüntülenen TCKN/VKN ve parola alanını temizleyip bekleyen görüntüleme isteğini iptal ediyor. Geç yanıt yeni doğrulama girişine dokunmuyor. Açık kullanıcı isteği, mevcut parola denetimi, elle gizleme ve 30 saniye süresi korunuyor.
+- Kurum PUT yanıtı, kimlik alanı gönderildiyse yalnız işlem onayı ekliyor. Genel yanıtların kimlik alanı boş kalıyor. Web, onayı ve öteki kayıt alanlarını kontrol ediyor. Mobil istemcinin kullandığı alanlar korunuyor.
+- İzole Vitest 5 PASS ve TypeScript PASS. Geçici SQLite 2 PASS, ayrı PostgreSQL 18 2 PASS. Kaynak SHA `624705580753ab0cc85ad4a62d6cc403f150fdfd`, `codex/source-sync-20261111`. Ana çalışma ağacındaki mevcut kaynak farklarına dokunulmadı. Aynı API ve Web sürümüyle staging HTTPS/oturum kabulü açık.
+- Sıradaki iç iş: kasa ve gider tekrar deneme kayıtlarında serbest metin ve kişisel alanların tarayıcıda tutulmasını, tekil işlem kurtarma sözleşmesini koruyarak azaltmanın yollarını incelemek.

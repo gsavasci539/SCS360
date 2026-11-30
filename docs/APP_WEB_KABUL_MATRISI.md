@@ -737,3 +737,6 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 
 - **30 Kasım 2026, Web kaynak haritaları:** İzole üretim derlemesi, 104 JS paketinde harita/referans taraması, iki Nginx katmanında 404 ile API/statik yönlendirme ve dar/geniş Chromium ana sayfa/giriş kontrolü geçti. Kaynak SHA `d81988e9a810f931a2e648dabb24f36394367b67`. Staging HTTPS, gerçek oturum ve canlı kenar kabulü açık.
+
+
+- **1 Aralık 2026, kurum TCKN/VKN:** Web’de sekme/sayfa terkinde gizleme ve iptal, maskeli API kaydında değer içermeyen onay. Vitest 5 PASS, TS PASS, SQLite 2 PASS, PostgreSQL 2 PASS. Kaynak `624705580753ab0cc85ad4a62d6cc403f150fdfd`. Dış HTTPS ve oturum kabulü açık.
