@@ -106,10 +106,15 @@ async def test_tax_identifier_is_not_listed_and_detail_access_is_owner_scoped_an
     path = f'/api/organizations/{data["org"].id}'
     saved = await client.put(path, headers=headers(data["root"]), json={"tax_number": sentinel})
     assert saved.status_code == 200 and saved.json()["data"]["tax_number"] is None
+    assert saved.json()["data"]["tax_identifier_saved"] is True
+    assert sentinel not in saved.text
 
     listed = await client.get("/api/organizations", headers=headers(data["root"]))
     assert listed.status_code == 200
-    assert all(row["tax_number"] is None for row in listed.json()["data"]["items"])
+    assert all(
+        row["tax_number"] is None and "tax_identifier_saved" not in row
+        for row in listed.json()["data"]["items"]
+    )
 
     async with sessions() as db:
         read_permission = Permission(code="org.read", name="Organization read", module="org")
@@ -142,6 +147,7 @@ async def test_tax_identifier_is_not_listed_and_detail_access_is_owner_scoped_an
     assert extra_field.status_code == 422
     owner_detail = await client.get(path, headers=headers(owner))
     assert owner_detail.status_code == 200 and owner_detail.json()["data"]["tax_number"] is None
+    assert "tax_identifier_saved" not in owner_detail.json()["data"]
     wrong_password = await client.post(f"{path}/tax-identifier/reveal", headers=headers(owner), json={
         "purpose": "TAX_FILING", "current_password": "wrong-password",
     })
@@ -153,7 +159,11 @@ async def test_tax_identifier_is_not_listed_and_detail_access_is_owner_scoped_an
     updated_value = "TCKN-UPDATED-WRITE-SENTINEL"
     updated = await client.put(path, headers=headers(writer), json={"tax_number": updated_value})
     assert updated.status_code == 200 and updated.json()["data"]["tax_number"] is None
+    assert updated.json()["data"]["tax_identifier_saved"] is True
+    assert updated_value not in updated.text
     async with sessions() as db:
+        org = await db.get(Organization, data["org"].id)
+        assert org.tax_number == updated_value and org.tax_number_fingerprint
         events = (await db.execute(select(AuditLog).where(
             AuditLog.entity_type == "organization.tax_identifier.read",
             AuditLog.entity_id == data["org"].id,
@@ -222,6 +232,7 @@ async def test_tax_identifier_clear_removes_both_fields_and_records_one_value_fr
 
     update = await client.put(path, headers=auth, json={"phone": "02000000000"})
     assert update.status_code == 200
+    assert "tax_identifier_saved" not in update.json()["data"]
     async with sessions() as db:
         before = await db.get(Organization, org_id)
         assert before.tax_number_ciphertext and before.tax_number_fingerprint
@@ -230,6 +241,7 @@ async def test_tax_identifier_clear_removes_both_fields_and_records_one_value_fr
         cleared = await client.put(path, headers=auth, json={"tax_number": None})
         assert cleared.status_code == 200
         assert cleared.json()["data"]["tax_number"] is None
+        assert cleared.json()["data"]["tax_identifier_saved"] is True
     async with sessions() as db:
         org = await db.get(Organization, org_id)
         assert org.tax_number_ciphertext is None and org.tax_number_fingerprint is None

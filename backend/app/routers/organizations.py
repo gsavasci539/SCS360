@@ -202,7 +202,10 @@ async def update_organization(
                 "ORGANIZATION_TAX_IDENTIFIER_CLEARED" if removing_tax_number else "ORGANIZATION_TAX_IDENTIFIER_UPDATED"
             )}))
     await flush_registry(db, "Bu kurum adı zaten kullanımda")
-    return success_response(org_to_dict(org), "Kurum güncellendi")
+    data = org_to_dict(org)
+    if tax_number_supplied:
+        data["tax_identifier_saved"] = True
+    return success_response(data, "Kurum güncellendi")
 
 
 @router.delete("/api/organizations/{org_id}")

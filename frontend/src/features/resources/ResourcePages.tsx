@@ -2,6 +2,7 @@ import { getAnalysis } from "../../lib/analysis";
 import { reportClientError } from "../../lib/diagnostics";
 import { ArrowLeft, Save, Upload, TrendingUp, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { DataTable } from "../../components/DataTable";
@@ -1616,18 +1617,38 @@ export function ResourceFormPage({
   const revealPasswordInput = useRef<HTMLInputElement | null>(null);
   const revealRequest = useRef<AbortController | null>(null);
 
-  useEffect(() => {
+  const cancelTaxReveal = useCallback(() => {
     revealRequest.current?.abort();
     revealRequest.current = null;
-    revealPasswordInput.current && (revealPasswordInput.current.value = "");
-    setRevealDialogOpen(false);
-    setRevealedTaxNumber(null);
-  }, [id]);
-
-  useEffect(() => () => {
-    revealRequest.current?.abort();
     if (revealPasswordInput.current) revealPasswordInput.current.value = "";
   }, []);
+
+  useEffect(() => {
+    setRevealDialogOpen(false);
+    setRevealedTaxNumber(null);
+    setRevealingTaxNumber(false);
+    if (!id || resourceKey !== "organizations") return;
+
+    const hideTaxReveal = () => {
+      cancelTaxReveal();
+      // Clear the visible number before the browser can freeze this page.
+      flushSync(() => {
+        setRevealDialogOpen(false);
+        setRevealedTaxNumber(null);
+        setRevealingTaxNumber(false);
+      });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") hideTaxReveal();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", hideTaxReveal);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", hideTaxReveal);
+      cancelTaxReveal();
+    };
+  }, [cancelTaxReveal, id, resourceKey]);
 
   useEffect(() => {
     if (!revealedTaxNumber) return;
@@ -1944,10 +1965,12 @@ export function ResourceFormPage({
         if (resourceKey === "organizations" || resourceKey === "branches") {
           const written = response.data.data;
           const expectedOrganization = editing ? user?.organization_id : payload.organization_id;
+          const wroteTaxIdentifier = resourceKey === "organizations" && Object.hasOwn(payload, "tax_number");
           const matches = (row: DataRecord) => Object.entries(payload).every(([key, value]) =>
-            row[key] === (typeof value === "string" ? value.trim() : value)
+            (wroteTaxIdentifier && key === "tax_number") || row[key] === (typeof value === "string" ? value.trim() : value)
           );
           if (response.data.success !== true || !written?.id || (editing && written.id !== id) || !matches(written) ||
+            (wroteTaxIdentifier && written.tax_identifier_saved !== true) ||
             (resourceKey === "branches" && expectedOrganization && written.organization_id !== expectedOrganization)) {
             throw new Error("Kayıt yanıtı doğrulanamadı.");
           }
@@ -1980,16 +2003,15 @@ export function ResourceFormPage({
     };
 
   const closeTaxRevealDialog = () => {
+    cancelTaxReveal();
     setRevealDialogOpen(false);
-    revealRequest.current?.abort();
-    if (revealPasswordInput.current) revealPasswordInput.current.value = "";
+    setRevealingTaxNumber(false);
   };
 
   const revealTaxNumber = async (currentPassword: string) => {
-    if (!id || resourceKey !== "organizations" || !currentPassword || revealingTaxNumber) return;
+    if (!id || resourceKey !== "organizations" || !currentPassword || revealRequest.current) return;
     setServerError("");
     setRevealingTaxNumber(true);
-    revealRequest.current?.abort();
     const controller = new AbortController();
     revealRequest.current = controller;
     try {
@@ -2005,9 +2027,11 @@ export function ResourceFormPage({
     } catch (error) {
       if (!controller.signal.aborted) setServerError(apiMessage(error));
     } finally {
-      if (revealPasswordInput.current) revealPasswordInput.current.value = "";
-      if (revealRequest.current === controller) revealRequest.current = null;
-      setRevealingTaxNumber(false);
+      if (revealRequest.current === controller) {
+        revealRequest.current = null;
+        if (revealPasswordInput.current) revealPasswordInput.current.value = "";
+        setRevealingTaxNumber(false);
+      }
     }
   };
 

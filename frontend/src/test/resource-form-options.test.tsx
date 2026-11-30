@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { ResourceFormPage } from "../features/resources/ResourcePages";
@@ -69,13 +69,26 @@ it("yalnız öğrenci yazma yetkisiyle kayıt sonrası yasak genel listeye yönl
   await waitFor(() => expect(api.get).toHaveBeenCalledWith("/students/student/form", expect.objectContaining({ signal: expect.any(AbortSignal) })));
 });
 
-it("kurum kimlik numarasını yalnız açık, onaylı ve denetimli istekle kısa süre gösterir", async () => {
+const organization = {
+  id: "school", name: "Kurum", country: "Türkiye", tax_number: null, legal_name: null,
+  tax_office: null, phone: null, email: null, city: null, address: null,
+};
+
+function setupOrganization() {
   useAuthStore.getState().setSession({ access_token: "token", refresh_token: "refresh", token_type: "bearer", user: { id: "root", is_super_admin: true, organization_id: "school", first_name: "Root", last_name: "Test", email: "root@example.com", roles: [], permissions: [], branch_ids: [] } });
-  vi.mocked(api.get).mockResolvedValue({ data: { data: { id: "school", name: "Kurum", tax_number: null, country: "Türkiye" } } } as never);
-  vi.mocked(api.post).mockResolvedValue({ data: { data: { tax_number: "12345678901" } } } as never);
+  vi.mocked(api.get).mockResolvedValue({ data: { success: true, data: organization } });
   render(<MemoryRouter initialEntries={["/organizations/school/edit"]}><ToastProvider><Routes><Route path="/organizations/:id/edit" element={<ResourceFormPage resourceKey="organizations" />} /><Route path="/organizations" element={<p>Liste</p>} /></Routes></ToastProvider></MemoryRouter>);
+}
+
+async function openTaxReveal() {
   fireEvent.click(await screen.findByRole("button", { name: "Parolayı doğrulayarak görüntüle" }));
-  const password = await screen.findByLabelText(/Mevcut parola/);
+  return screen.findByLabelText(/Mevcut parola/);
+}
+
+it("kurum kimlik numarasını yalnız açık, onaylı ve denetimli istekle kısa süre gösterir", async () => {
+  setupOrganization();
+  vi.mocked(api.post).mockResolvedValue({ data: { data: { tax_number: "12345678901" } } });
+  const password = await openTaxReveal();
   fireEvent.change(password, { target: { value: "one-time-password" } });
   fireEvent.click(screen.getByRole("button", { name: "Doğrula ve görüntüle" }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith("/organizations/school/tax-identifier/reveal", {
@@ -85,4 +98,56 @@ it("kurum kimlik numarasını yalnız açık, onaylı ve denetimli istekle kısa
   expect(await screen.findByText("12345678901")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Gizle" }));
   expect(screen.queryByText("12345678901")).not.toBeInTheDocument();
+});
+
+it("sekme gizlenince açık kurum kimlik numarasını hemen kaldırır", async () => {
+  setupOrganization();
+  vi.mocked(api.post).mockResolvedValue({ data: { data: { tax_number: "12345678901" } } });
+  fireEvent.change(await openTaxReveal(), { target: { value: "one-time-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "Doğrula ve görüntüle" }));
+  expect(await screen.findByText("12345678901")).toBeInTheDocument();
+
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  try {
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.queryByText("12345678901")).not.toBeInTheDocument();
+  } finally {
+    visibility.mockRestore();
+  }
+});
+
+it("sayfadan ayrılırken kimlik isteğini iptal eder ve geç yanıtı yok sayar", async () => {
+  setupOrganization();
+  let resolveReveal!: (value: { data: { data: { tax_number: string } } }) => void;
+  vi.mocked(api.post).mockImplementationOnce(() => new Promise((resolve) => { resolveReveal = resolve; }));
+  const password = await openTaxReveal();
+  fireEvent.change(password, { target: { value: "first-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "Doğrula ve görüntüle" }));
+  const signal = vi.mocked(api.post).mock.calls[0][2]?.signal;
+  fireEvent(window, new Event("pagehide"));
+  expect(signal?.aborted).toBe(true);
+  expect(password).toHaveValue("");
+
+  const newPassword = await openTaxReveal();
+  fireEvent.change(newPassword, { target: { value: "second-password" } });
+  await act(async () => resolveReveal({ data: { data: { tax_number: "12345678901" } } }));
+  expect(newPassword).toHaveValue("second-password");
+  expect(screen.queryByText("12345678901")).not.toBeInTheDocument();
+});
+
+it.each([true, false])("maskeli kurum kimlik numarası kaydında API onayını denetler (%s)", async (saved) => {
+  setupOrganization();
+  vi.mocked(api.put).mockResolvedValue({ data: { success: true, data: { ...organization, tax_identifier_saved: saved } } });
+  fireEvent.change(await screen.findByLabelText(/^Vergi numarası/), { target: { value: "12345678901" } });
+  fireEvent.click(screen.getByRole("button", { name: /Kaydet/ }));
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith("/organizations/school", expect.objectContaining({ tax_number: "12345678901" })));
+
+  if (saved) {
+    expect(await screen.findByText("Liste")).toBeInTheDocument();
+    expect(vi.mocked(api.get).mock.calls.filter(([path]) => path === "/organizations/school")).toHaveLength(2);
+  } else {
+    expect(await screen.findByText("İstek tamamlanamadı")).toBeInTheDocument();
+    expect(screen.queryByText("Liste")).not.toBeInTheDocument();
+    expect(vi.mocked(api.get).mock.calls.filter(([path]) => path === "/organizations/school")).toHaveLength(1);
+  }
 });
