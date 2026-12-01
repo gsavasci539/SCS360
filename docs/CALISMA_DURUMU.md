@@ -1590,3 +1590,8 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 - Native `POST /api/auth/logout` geçerli oturuma bağlı bearer belirteciyle gövdesiz çağrıyı destekliyor. Yalnız doğrulanmış oturum ailesini kapatıyor. Eski istemcilerin yenileme belirteci ile çıkış sözleşmesi korunuyor.
 - Geçici SQLite ve PostgreSQL 18 ile **4 PASS**. Mobil çıkışın diğer cihazı etkilemediği, hedef erişim ve yenilemenin geçersizleştiği, eski istek biçimi ve web çerezli çıkış doğrulandı. Sıradaki iş değişen native istemciyi cihazdan ayrı hedefli testte doğrulamak.
+
+### 1 Aralık 2026 — Önceden onaylanmış web tahsilat notları
+
+- Eski tarayıcı oturum kaydında makbuzu bulunan bir tahsilat açıldığında, serbest metin notu temizleniyor. Makbuz ve işlem kimliği korunuyor. Bekleyen işlemler aynı istek içeriğiyle yeniden denenebiliyor.
+- İzole Vitest **12 PASS**. Eski makbuz okunurken ödeme isteği gönderilmedi. Gerçek iyzico sandbox kabulü ayrı anahtar ve dış HTTPS callback bekliyor.

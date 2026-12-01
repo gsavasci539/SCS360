@@ -49,7 +49,8 @@ export function readCashAttempt(key: string | null): { attempt: CashAttempt | nu
 export function writeCashAttempt(key: string | null, attempt: CashAttempt): void {
   if (!key || !validAttempt(attempt)) throw new Error("Tahsilat bilgilerini kontrol edin.");
   try {
-    const serialized = JSON.stringify(attempt);
+    const request = attempt.receipt ? { ...attempt.request, notes: null } : attempt.request;
+    const serialized = JSON.stringify({ ...attempt, request });
     sessionStorage.setItem(key, serialized);
     if (sessionStorage.getItem(key) !== serialized) throw new Error("storage mismatch");
   } catch {
@@ -68,6 +69,6 @@ export function clearCashAttempt(key: string | null): void {
 export function completeCashAttempt(key: string | null, original: CashAttempt, receipt: CashReceipt): void {
   const current = readCashAttempt(key);
   if (!current.error && current.attempt?.request.request_id === original.request.request_id) {
-    writeCashAttempt(key, { ...original, request: { ...original.request, notes: null }, receipt });
+    writeCashAttempt(key, { ...original, receipt });
   }
 }

@@ -76,6 +76,18 @@ it("yalnız tahsilat yetkisiyle minimal borç seçer ve yasak makbuz sayfasına 
   expect(mocks.navigate).not.toHaveBeenCalled();
 });
 
+it("eski tamamlanmış tahsilatı yeniden göndermez ve tarayıcıdaki notu temizler", async () => {
+  const key = cashAttemptKey(account, null)!;
+  const request = { debt_id: debtId, amount: "25.00", payment_method: "CASH", request_id: firstId };
+  const receipt = { receipt_id: "old-receipt", receipt_number: "RCP-OLD", remaining_debt: "75.00" };
+  sessionStorage.setItem(key, JSON.stringify({ version: 1, request: { ...request, notes: "Eski test notu" }, receipt }));
+
+  render(<MemoryRouter><PaymentFormPage /></MemoryRouter>);
+  expect(await screen.findByText("RCP-OLD")).toBeInTheDocument();
+  expect(readCashAttempt(key).attempt).toEqual({ version: 1, request: { ...request, notes: null }, receipt });
+  expect(api.post).not.toHaveBeenCalled();
+});
+
 it("iptal düğmesi kullanıcının seçtiği satırdaki tahsilatı hedefler", async () => {
   render(<MemoryRouter><PaymentsPage /></MemoryRouter>);
   const row = (await screen.findByText("İkinci kişi")).closest("tr")!;

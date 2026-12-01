@@ -25,6 +25,12 @@ function CashCollectionForm({ storageKey }: { storageKey: string | null }) {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const can = useAuthStore((state) => state.can), navigate = useNavigate(), { showToast } = useToast();
   const [stored] = useState(() => readCashAttempt(storageKey));
+  useEffect(() => {
+    const current = readCashAttempt(storageKey).attempt;
+    if (current?.receipt && current.request.notes !== null) {
+      try { writeCashAttempt(storageKey, current); } catch { /* A storage error must not block the saved receipt. */ }
+    }
+  }, [storageKey]);
   const [attempt, setAttempt] = useState<CashAttempt | null>(stored.attempt);
   const [requestId, setRequestId] = useState(() => stored.attempt?.request.request_id || crypto.randomUUID());
   const [error, setError] = useState(""), [receipt, setReceipt] = useState<CashReceipt | null>(stored.attempt?.receipt || null);
