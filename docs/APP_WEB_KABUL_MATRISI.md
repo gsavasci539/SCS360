@@ -786,3 +786,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **1 Aralık 2026, dış HTTPS ve A26 yeniden kontrolü.** Quick Tunnel adres tahsisi HTTP 429. ADB cihaz listesi boş. Fiziksel CSV paylaşımı ve dış HTTPS sunucu çıkışı bekliyor.
 
 - **1 Aralık 2026, iki depoda kaynak eşitlemesi.** Web/API, kök altyapı ve ayrı Android/Expo kaynaklarının uzak kapsamı doğrulandı. Mobil SHA `2b949b0145b30f3886c0b7c138f93561c4e920a8`. Bu kayıt kaynak eşitlemesini kapsıyor. Fiziksel cihaz, dış HTTPS ve sağlayıcı kabulü açık.
+
+- **1 Aralık 2026, Oracle web yayın betiği.** TypeScript/Vite ve dört gerçek WebP derleme kontrolü geçti. Doğrulayıcı, HTML geri dönüşünü ve aynı türde eski görsel içeriğini reddetti. Canlı yeni sürüm doğrulaması yetkili Cloud Shell çalıştırmasını bekliyor.
