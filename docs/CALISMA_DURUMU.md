@@ -1595,3 +1595,11 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 - Eski tarayıcı oturum kaydında makbuzu bulunan bir tahsilat açıldığında, serbest metin notu temizleniyor. Makbuz ve işlem kimliği korunuyor. Bekleyen işlemler aynı istek içeriğiyle yeniden denenebiliyor.
 - İzole Vitest **12 PASS**. Eski makbuz okunurken ödeme isteği gönderilmedi. Gerçek iyzico sandbox kabulü ayrı anahtar ve dış HTTPS callback bekliyor.
+
+### 1 Aralık 2026 — Android veri dışa aktarımı, yedekleme ve çıkış
+
+- Genel öğrenci CSV'sinden sağlık ve alerji bilgisi çıkarıldı. CSV metin alanları formül olarak çalıştırılmaya karşı işleniyor. FileProvider yalnız dışa aktarma önbelleğiyle sınırlı. Her dışa aktarım ayrı dosya yolu kullanıyor. Paylaşım açılamadığında veri panoya kopyalanmıyor.
+- Android Room veritabanı eski ve güncel bulut yedekleme ile cihaz aktarımı kurallarında kapsam dışı. Paket kaynaklarının üç yedekleme yolu statik kontrolde geçti. Android gerçek yedek geri yükleme ve fiziksel A26 paylaşım kabulü açık.
+- Native çıkış önce cihazdaki oturumu kapatıyor, ardından önceki erişim belirteciyle yalnız o oturumu kısa, yönlendirmesiz istekle sunucuda kapatmayı deniyor. Çevrimdışı çıkış yerelde tamamlanıyor. Sonradan açılan oturum etkilenmiyor.
+- Kotlin ve hedefli Robolectric **14 PASS**. CSV, paket izinleri, hata temizliği, önceki oturuma sabitlenen çıkış ve mevcut native giriş/erişim kontrolleri geçti. Fiziksel cihaz, kurulu APK ve canlı ortam üzerinde işlem yok.
+- Doğrulanan uzak SCS360Mobile SHA `cd358657f781048a2e4c8cf8da8e4e8086a16c35`. API sunucu çıkışı SHA `9b9fedc690c87bb3456c77033598abc18df20730`. Sonraki kabul, ayrı test APK'sı ile fiziksel A26 paylaşımı ve izole HTTPS üzerinde sunucu çıkışı. Ayrı iyzico sandbox anahtarları ve dış HTTPS callback bekleniyor.

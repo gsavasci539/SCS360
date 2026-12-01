@@ -776,3 +776,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **1 Aralık 2026, Android sunucu çıkışı API.** Yeni bearer oturumuna bağlı gövdesiz çıkış ayrı oturumları etkilemeden çalıştı. Eski istemci sözleşmesi ve web çıkışı da geçti. Geçici SQLite/PostgreSQL 18 **4 PASS**. Native istemci doğrulaması ayrı.
 
 - **1 Aralık 2026, eski web tahsilat notu.** Eski makbuz açılırken tarayıcıdaki not temizleniyor ve yeni tahsilat isteği gönderilmiyor. İzole Vitest **12 PASS**.
+
+- **1 Aralık 2026, Android çıkış ve veri gizliliği.** Room yedek kapsamı, sağlık alanları çıkarılmış CSV, FileProvider sınırı, pano davranışı ve hedef oturum çıkışı doğrulandı. Kotlin/Robolectric **14 PASS**. SCS360Mobile `cd358657f781048a2e4c8cf8da8e4e8086a16c35`. Fiziksel cihazda başarıyla paylaşma, cihaz aktarımı ve izole dış HTTPS sunucu çıkışı ayrı kabul gerektiriyor.
