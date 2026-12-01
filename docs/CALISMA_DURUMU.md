@@ -1547,3 +1547,11 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Başlangıç 1.990/19.900 TL, Kampüs 3.990/39.900 TL, Kurumsal 7.990/79.900 TL aylık/yıllık toplam. Karşılaştırma, ödeme maliyeti ve 6.500 TL/ay paylaşımlı bulut varsayımı `docs/SCS360_SATIS_PAKETLERI.md` içinde. Altı aktif kayıt yerel geliştirme SQLite veritabanına eklendi. Önceki paket satırları doğrulandı ve korundu. Yükleyici isteğe bağlıdır. Canlı veritabanı ve üretim dağıtımı kullanılmadı.
 - İzole SQLite 2 PASS ve PostgreSQL 18 2 PASS. Katalog tekrar çalıştırma, çakışma, kayıt ve yıllık fatura tutarı doğrulandı. Frontend hedefli 11 kontrol, TypeScript/Vite ve gerçek FastAPI ile Chromium 1440×1000, 390×844, 844×390 PASS. Kaynak `1e75587ea9dbc43bc6df9012202c38f0af77c9d7`, `codex/source-sync-20261111`.
 - Sıradaki yayın adımı vergi/fatura koşullarını onaylamak ve katalog yükleyicisini onaylı hedefte çalıştırmak. Gerçek ödeme ve canlı yayın kabulü açık.
+
+
+### 1 Aralık 2026 — Satıştan üyelik etkinleşmesine aylık ve yıllık kabul
+
+- Edge/Playwright gerçek React ve FastAPI üzerinden yeni satış sayfasından başladı. Ayrı sentetik kurumlar için aylık Kampüs 3.990 TL/1 takvim ayı (1440×950) ve yıllık Kampüs 39.900 TL/12 takvim ayı (390×844) seçildi. Kurum kaydı ve çerezli sahip oturumu, seçilen paket UUID'si, fatura tutarı ve dönem eşleşti.
+- İzole imzalı sağlayıcı bildirimi inceleme durumuna geçti. Ödeme doğrulanana kadar kurum çalışma alanı kapalı kaldı. Sonuç doğrulanınca erişim açıldı. Bildirimin ve durum isteğinin tekrarında tek fatura ile ilk üyelik bitişi korundu.
+- Geçici SQLite **2 PASS**, geçici PostgreSQL 18 **2 PASS**. Sağlayıcı bellek içi test uygulamasıydı. Tarayıcı sağlayıcı sayfasını yerelde karşıladı ve diğer harici istekleri engelledi. Kart verisi, gerçek ödeme, canlı işlem ve dağıtım yok. Geçici DB ve test sunucuları kaldırıldı.
+- Test kaynağı `0d132ec17b79c91e49422f112f25569d743309c8`, `codex/source-sync-20261111`. Tekrar çalıştırma için izole kabul koşusunda `SCS360_ACCEPTANCE_SAAS_GATEWAY=1` ile `subscription-checkout.spec.ts`. Sıradaki dış kabul, gerçek sağlayıcının ayrı sandbox anahtarı ve onaylı HTTPS callback ortamıyla yapılabilir.

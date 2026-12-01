@@ -758,3 +758,6 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 
 - **1 Aralık 2026, satış sitesi ve katalog:** Gerçek ekran görüntüleri, etkin aylık/yıllık paketler ve kayıt seçimi izole Chromium’da üç boyutta doğrulandı. Katalog SQLite 2 PASS, PostgreSQL 2 PASS. Altı yeni paket yerel geliştirme veritabanında etkin. Kaynak `1e75587ea9dbc43bc6df9012202c38f0af77c9d7`. Canlı yayın açık.
+
+
+- **1 Aralık 2026, aylık/yıllık satış E2E:** Ayrı kurumlarda Kampüs 3.990 TL/1 ay ve 39.900 TL/12 ay, kayıt, inceleme, etkinleşme ve tekil fatura geçti. SQLite 2 PASS + PostgreSQL 18 2 PASS, sağlayıcı izole. Kaynak `0d132ec17b79c91e49422f112f25569d743309c8`. Gerçek sağlayıcı sandbox ve canlı kabulü açık.
