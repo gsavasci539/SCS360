@@ -1614,3 +1614,14 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Android'in genel yoklama CSV'sinden sıcaklık, veli adı ve telefonu ile serbest not çıkarıldı. Öğrenci, sınıf, tarih, durum ve giriş saati korunuyor. APK kurulmadan izole Kotlin derlemesi ve gerçek CSV yazıcısı **1 PASS**. Uzak SCS360Mobile SHA `2b949b0145b30f3886c0b7c138f93561c4e920a8`.
 - API dalı `1eb76302f8f815fc2e839084603ee174f32d84bc` kaynak arşivi, geçici SQLite, kapalı sağlayıcılar ve güvenilen geçici sertifikalı Nginx ile **yerel HTTPS PASS**. Gövdesiz native çıkış hedef erişim/yenileme belirteçlerini iptal etti. Ayrı native oturum ve web çerezli giriş, yenileme ve çıkış başarılı. Test süreçleri, verisi ve sertifika kaldırıldı.
 - Geçici dış tünelde bağlantı kurulamadı. ADB bağlı A26 göstermedi. Sıradaki kabul, bağlı A26'da yeni izole test APK'sıyla gerçek paylaşım ve yetkili dış test HTTPS'sinde sunucu çıkışı. Öğrenci ekranının CSV düğmesi yoklama akışını çağırıyor. Genel öğrenci listesi yardımcısının fiziksel testi ayrı. İyzico SaaS sandbox anahtarları ve izole HTTPS callback bekleniyor. Canlı ortam, kurulu APK ve gerçek ödeme kullanılmadı.
+
+### 1 Aralık 2026 — Dış HTTPS ve A26 yeniden kontrolü
+
+- Cloudflare Quick Tunnel yeni test adresi tahsisini HTTP 429 ile reddetti. Adres açılmadığı için dış HTTPS oturum kabulü çalıştırılamadı. Önceki yerel HTTPS sonucu geçerli.
+- İki ADB kontrolünde bağlı cihaz görülmedi. Test APK'sı derlenmedi veya kurulmadı. Sıradaki kabul, A26 ADB'de görünürken ve yetkili test HTTPS adresi hazırken sentetik yoklama CSV'sini ayrı test alıcısıyla açmak ve sunucuda yalnız hedef oturumun iptalini doğrulamak.
+
+### 1 Aralık 2026 — Web, API ve mobil kaynak eşitlemesi
+
+- Yayın kopyaları `codex/source-sync-20261111` dalında ayrı ayrı doğrulandı. C çalışma alanındaki güvenli web/API kapsamından 899 dosya karşılaştırıldı. 783 dosya aynı. 112 dosya GitHub geçmişindeki daha eski sürümlerle eşleşiyor. Kalan dört dosyanın yerel değişiklikleri güncel kaynakta içerik olarak mevcut. Kök altyapı, betikler, donanım kaynakları ve takip edilen görseller yayın deposunda mevcut.
+- Mobilde güvenli 448 yerel kaynak karşılaştırıldı. 441 dosya aynı ve yedi yerel dosya GitHub'daki eski sürümlere karşılık geliyor. Yayın dalındaki güncel Android ve Expo düzeltmeleri korunuyor. SCS360Mobile uzak SHA `2b949b0145b30f3886c0b7c138f93561c4e920a8`.
+- Kaynak kabul kayıtlarının son bölümü SCS360 dalına eklendi. DB, çalışma zamanı sırları, APK, yüklemeler ve yeni derleme çıktısı aktarım kapsamında yer almadı. Test, derleme, main birleştirmesi ve dağıtım yapılmadı.

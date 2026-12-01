@@ -782,3 +782,7 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **1 Aralık 2026, web gider saklama.** Onaylanan işlem tarayıcıda yalnız kimlik ve onay durumuyla saklanıyor. Belirsiz sonuçta tekil tekrar sözleşmesi korundu. Vitest **9 PASS**, TypeScript **PASS**.
 
 - **1 Aralık 2026, Android yoklama CSV ve oturum.** Hassas alanların CSV'den çıkarılması için Kotlin **1 PASS**, mobil SHA `2b949b0145b30f3886c0b7c138f93561c4e920a8`. Geçici yerel HTTPS'de native hedef oturum iptali ve web çerezli giriş/yenileme/çıkış geçti. Dış HTTPS tüneli bağlantı hatası verdi. Fiziksel A26, dış HTTPS ve iyzico sandbox kabulü açık.
+
+- **1 Aralık 2026, dış HTTPS ve A26 yeniden kontrolü.** Quick Tunnel adres tahsisi HTTP 429. ADB cihaz listesi boş. Fiziksel CSV paylaşımı ve dış HTTPS sunucu çıkışı bekliyor.
+
+- **1 Aralık 2026, iki depoda kaynak eşitlemesi.** Web/API, kök altyapı ve ayrı Android/Expo kaynaklarının uzak kapsamı doğrulandı. Mobil SHA `2b949b0145b30f3886c0b7c138f93561c4e920a8`. Bu kayıt kaynak eşitlemesini kapsıyor. Fiziksel cihaz, dış HTTPS ve sağlayıcı kabulü açık.
