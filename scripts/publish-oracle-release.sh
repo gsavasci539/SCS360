@@ -35,16 +35,17 @@ trap cleanup EXIT
 trap 'echo "HATA: Cloud Shell satir $LINENO" >&2' ERR
 for x in git ssh curl python3 podman tar gzip; do command -v "$x" >/dev/null; done
 test -f "$KEY"
-echo '===== 1. SUNUCU KONTROL ====='
-ssh -nT "${SSH[@]}" "ubuntu@$IP" 'sudo test -f /opt/scs360/compose.yml && sudo test -f /opt/scs360/.env && sudo test -f /opt/scs360/backend.env && sudo test -f /var/www/scs360/index.html && sudo nginx -t && sudo docker ps --format "table {{.Names}}\t{{.Status}}" && df -h /'
-echo '===== 2. GITHUB CLONE ====='
+echo '===== 1. GITHUB KAYNAK KONTROLÜ ====='
 git clone --depth 1 --single-branch --branch "$BRANCH" "$REPO" "$WORK/repo"
+bash "$WORK/repo/scripts/check-source-artifacts.sh"
 COMMIT=$(git -C "$WORK/repo" rev-parse HEAD)
 IMAGE="localhost/scs360/backend:amd64-${COMMIT:0:12}-$STAMP"
 echo "Commit: $COMMIT"
 test -f "$WORK/repo/frontend/package-lock.json"
 test -f "$WORK/repo/backend/requirements.txt"
 test -d "$WORK/repo/backend/app"
+echo '===== 2. SUNUCU KONTROL ====='
+ssh -nT "${SSH[@]}" "ubuntu@$IP" 'sudo test -f /opt/scs360/compose.yml && sudo test -f /opt/scs360/.env && sudo test -f /opt/scs360/backend.env && sudo test -f /var/www/scs360/index.html && sudo nginx -t && sudo docker ps --format "table {{.Names}}\t{{.Status}}" && df -h /'
 echo '===== 3. NODE / FRONTEND BUILD ====='
 if ! command -v node >/dev/null || ! command -v npm >/dev/null || [[ $(node -p 'process.versions.node.split(".")[0]') -lt 22 ]]; then
   case $(uname -m) in aarch64|arm64) ARCH=arm64;; x86_64) ARCH=x64;; *) exit 1;; esac

@@ -4,8 +4,10 @@
 !.env.example
 !.env.compose.example
 !.env.production.example
+/backend.env
 *.db
 *.db-*
+*.db.*
 *.sqlite
 *.sqlite3
 uploads/
@@ -25,6 +27,8 @@ __pycache__/
 .codex-build/
 playwright-report/
 test-results/
-output/postgres-acceptance-*/
-output/postgres-acceptance-*.log
+/output/
+/tmp/
+*.log
+*.log.*
 *.dump
