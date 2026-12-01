@@ -354,6 +354,14 @@ class UserBranch(Base):
 
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
+    __table_args__ = (
+        Index(
+            "ix_refresh_tokens_active_user_family",
+            "user_id", "family_id", "expires_at",
+            postgresql_where=sql_text("revoked_at IS NULL"),
+            sqlite_where=sql_text("revoked_at IS NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(CustomUUID, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))

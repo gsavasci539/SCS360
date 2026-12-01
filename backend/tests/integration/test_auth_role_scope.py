@@ -9,7 +9,7 @@ from test_material_files import materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
 from app.application.services.auth_service import AuthService
 from app.core.exceptions import UnauthorizedException
-from app.core.security import hash_password, hash_token, verify_access_token
+from app.core.security import create_access_token, hash_password, hash_token, verify_access_token
 from app.core.web_session import ACCESS_COOKIE, CSRF_HEADER, REFRESH_COOKIE, settings as web_session_settings
 from app.infrastructure.models.models import Branch, PasswordResetToken, Permission, RefreshToken, Role, User, UserBranch, UserRole
 from app.main import app
@@ -71,6 +71,54 @@ async def test_web_cookie_and_native_bearer_sessions_keep_the_same_school_scope(
         assert refreshed_mobile.status_code == 200
         access_token = refreshed_mobile.json()["data"]["access_token"]
         assert (await mobile.get("/api/auth/me", headers={"Authorization": f"Bearer {access_token}"})).status_code == 200
+
+
+async def test_logout_revokes_only_its_session_family_and_legacy_tokens_keep_expiry(materials_client, monkeypatch):
+    native, sessions, data = materials_client
+    actor = data["teacher"]
+    credentials = {"email": "session-family@example.com", "password": "Session-Family-Test-2026!"}
+    async with sessions() as db:
+        teacher = await db.get(User, actor.id)
+        teacher.email = credentials["email"]
+        teacher.password_hash = hash_password(credentials["password"])
+        await db.commit()
+
+    origin = "https://test"
+    monkeypatch.setattr(web_session_settings, "CORS_ORIGINS", origin)
+    monkeypatch.setattr(web_session_settings, "APP_ENV", "staging")
+    origin_headers = {"Origin": origin}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url=origin) as web:
+        native_login = await native.post("/api/auth/login", json=credentials)
+        browser_login = await web.post("/api/auth/web/login", headers=origin_headers, json=credentials)
+        assert native_login.status_code == browser_login.status_code == 200
+        initial = native_login.json()["data"]
+        original_access = {"Authorization": f"Bearer {initial['access_token']}"}
+        original_refresh = {"refresh_token": initial["refresh_token"]}
+
+        rotated = await native.post("/api/auth/refresh", json=original_refresh)
+        assert rotated.status_code == 200
+        replacement = rotated.json()["data"]
+        rotated_access = {"Authorization": f"Bearer {replacement['access_token']}"}
+        for headers in (original_access, rotated_access):
+            assert (await native.get("/api/auth/me", headers=headers)).status_code == 200
+
+        # A client that still holds the prior refresh token may close the rotated family.
+        closed = await native.post("/api/auth/logout", headers=rotated_access, json=original_refresh)
+        assert closed.status_code == 200
+        for headers in (original_access, rotated_access):
+            assert (await native.get("/api/auth/me", headers=headers)).status_code == 401
+        assert (await native.post("/api/auth/refresh", json={"refresh_token": replacement["refresh_token"]})).status_code == 401
+
+        assert (await web.get("/api/auth/me")).status_code == 200
+        browser_access = web.cookies[ACCESS_COOKIE]
+        browser_headers = {**origin_headers, CSRF_HEADER: browser_login.json()["data"]["csrf_token"]}
+        assert (await web.post("/api/auth/web/logout", headers=browser_headers)).status_code == 200
+        assert ACCESS_COOKIE not in web.cookies and REFRESH_COOKIE not in web.cookies
+        closed_web = await web.get("/api/auth/me", headers={"Cookie": f"{ACCESS_COOKIE}={browser_access}"})
+        assert closed_web.status_code == 401
+
+    legacy = {"Authorization": f"Bearer {create_access_token(actor.id)}"}
+    assert (await native.get("/api/auth/me", headers=legacy)).status_code == 200
 
 
 async def test_login_refresh_and_me_ignore_deleted_roles_and_foreign_branch_links(materials_client):

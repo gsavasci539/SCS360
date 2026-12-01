@@ -1579,3 +1579,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Veli listeleme, arama ve detay erişiminde şube kapsamı zorunlu. Şube ataması ve kurum geneli yetkisi bulunmayan personel kapsam dışındaki kayıtları göremiyor. Kurum sahibi, şubeli personel, atanmış öğretmen ve velinin kendi kaydı için mevcut kapsamlar korundu.
 - Web ve API CSV dışa aktarımlarında formül olarak yorumlanabilecek metin alanları korunuyor. XLSX metin hücreleri açıkça metin türüyle yazılıyor, sayısal hücreler sayısal kalıyor.
 - Geçici SQLite ve PostgreSQL 18 ile **3 API testi geçti**. Web Vitest **5 test geçti**. Geçici PostgreSQL kapatıldı. Sıradaki iş yönetici parola/deaktivasyon işlemlerinde eski oturum ve kurtarma yetkisini sonlandırmak.
+
+### 1 Aralık 2026 — Kurum sahibi hesapları ve oturum iptali
+
+- Alt yetkili kurum yöneticisi kurum sahibinin e-posta, parola, durum veya şube kapsamını değiştiremiyor ve hesabı silemiyor. İzinli sıradan kullanıcı düzenlemeleri, meşru kurum sahibi ve platform işlemleri korundu.
+- Yönetici parola veya hesap durumu değişiklikleri geçerli yenileme ve kurtarma kayıtlarını aynı işlemde iptal ediyor. E-posta değişikliği eski kurtarma bağlantısını geçersiz kılıyor. Yeni web ve native erişim JWT'leri sunucudaki oturuma bağlı. Çıkışta yalnız hedef oturum kapanıyor. Daha önce üretilmiş oturuma bağlı olmayan JWT'ler, eski imzalı süreleri dolana kadar geçerli.
+- Geçici SQLite ve PostgreSQL 18 ile son kaynakta **18 PASS**. Çerez ve bearer ile giriş/yenileme/çıkış, yetkili ve reddedilen kullanıcı işlemleri, indeks 042 ileri/geri geçişi ve verilerin korunması testi geçti. Gerçek kullanıcı, e-posta, ödeme veya canlı kullanımı yok.

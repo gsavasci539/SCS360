@@ -66,7 +66,7 @@ class AuthService:
         except IntegrityError as exc:
             raise ConflictException("Bu e-posta adresi kullanılıyor") from exc
         if email != saved.email:
-            await self._invalidate_reset_tokens(user_id, datetime.now(UTC))
+            await self.invalidate_account_tokens(user_id, revoke_sessions=False)
         return email
 
     async def change_password(self, user_id: UUID, current_password: str, new_password: str) -> None:
@@ -77,19 +77,21 @@ class AuthService:
             raise ValidationException("Yeni şifre mevcut şifreden farklı olmalıdır")
         await self._write_password(user_id, new_password)
 
-    async def _invalidate_reset_tokens(self, user_id: UUID, now: datetime) -> None:
-        tokens = PasswordResetToken.__table__
-        await self.db.execute(update(tokens).where(tokens.c.user_id == user_id, tokens.c.used_at.is_(None))
+    async def invalidate_account_tokens(self, user_id: UUID, *, revoke_sessions: bool) -> None:
+        """Invalidate tokens in the transaction that locked and changed the account."""
+        now = datetime.now(UTC)
+        recovery = PasswordResetToken.__table__
+        await self.db.execute(update(recovery).where(recovery.c.user_id == user_id, recovery.c.used_at.is_(None))
             .values(used_at=now))
+        if revoke_sessions:
+            sessions = RefreshToken.__table__
+            await self.db.execute(update(sessions).where(sessions.c.user_id == user_id, sessions.c.revoked_at.is_(None))
+                .values(revoked_at=now))
 
     async def _write_password(self, user_id: UUID, password: str) -> None:
         account = User.__table__
-        now = datetime.now(UTC)
         await self.db.execute(update(account).where(account.c.id == user_id).values(password_hash=hash_password(password)))
-        await self._invalidate_reset_tokens(user_id, now)
-        tokens = RefreshToken.__table__
-        await self.db.execute(update(tokens).where(tokens.c.user_id == user_id, tokens.c.revoked_at.is_(None))
-            .values(revoked_at=now))
+        await self.invalidate_account_tokens(user_id, revoke_sessions=True)
 
     async def login(
         self, email: str, password: str, ip: str | None, user_agent: str | None
@@ -147,14 +149,15 @@ class AuthService:
                             "canteen.read", "canteen.write", "security.read", "security.write"]
             permissions.update(all_permissions)
 
+        family_id = uuid4()
         access_token = create_access_token(
             user.id, {
                 "org_id": str(user.organization_id) if user.organization_id else None,
+                "sid": str(family_id),
                 "permissions": sorted(permissions)
             }
         )
         refresh_value = create_refresh_token_value()
-        family_id = uuid4()
         refresh = RefreshToken(
             user_id=user.id,
             token_hash=hash_token(refresh_value),
@@ -285,6 +288,7 @@ class AuthService:
             old_token.user_id,
             {
                 "org_id": str(user.organization_id) if user.organization_id else None,
+                "sid": str(old_token.family_id),
                 "permissions": sorted(permissions)
             },
         )
@@ -296,15 +300,25 @@ class AuthService:
         }
 
     async def logout(self, refresh_token: str, user_id: UUID) -> None:
-        token_hash = hash_token(refresh_token)
-        result = await self.db.execute(
-            select(RefreshToken).where(
-                RefreshToken.token_hash == token_hash, RefreshToken.user_id == user_id
+        try:
+            await self._lock_account(user_id)
+        except UnauthorizedException:
+            return
+        family_id = await self.db.scalar(
+            select(RefreshToken.family_id).where(
+                RefreshToken.token_hash == hash_token(refresh_token), RefreshToken.user_id == user_id,
             )
         )
-        token = result.scalar_one_or_none()
-        if token:
-            token.revoked_at = datetime.now(UTC)
+        if family_id is not None:
+            await self.db.execute(
+                update(RefreshToken)
+                .where(
+                    RefreshToken.user_id == user_id,
+                    RefreshToken.family_id == family_id,
+                    RefreshToken.revoked_at.is_(None),
+                )
+                .values(revoked_at=datetime.now(UTC))
+            )
         self.db.add(
             AuditLog(
                 user_id=user_id, action=AuditAction.LOGOUT, entity_type="user", entity_id=user_id

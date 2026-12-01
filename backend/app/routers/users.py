@@ -13,6 +13,7 @@ from app.application.schemas.common import (
     UserCreate,
     UserUpdate,
 )
+from app.application.services.auth_service import AuthService
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.core.exceptions import ConflictException, ForbiddenException, ValidationException
@@ -31,10 +32,28 @@ def require_account_access(user, tenant):
         raise ForbiddenException("Platform hesabını yalnız ana yönetici düzenleyebilir")
 
 
+def can_manage_owner_accounts(tenant):
+    return tenant.is_super_admin or tenant.platform_admin or tenant.is_organization_owner
+
+
+async def require_owner_account_mutation_access(db, tenant, user):
+    if can_manage_owner_accounts(tenant):
+        return
+    roles, assignments = Role.__table__, UserRole.__table__
+    owner_assignment = select(roles.c.id).join(assignments, assignments.c.role_id == roles.c.id).where(
+        assignments.c.user_id == user.id,
+        roles.c.slug == "owner",
+        roles.c.deleted_at.is_(None),
+        (roles.c.organization_id == user.organization_id) | roles.c.organization_id.is_(None),
+    )
+    if await db.scalar(select(owner_assignment.exists())):
+        raise ForbiddenException("Kurum sahibi hesabının erişimini yalnız kurum sahibi veya platform yöneticisi değiştirebilir")
+
+
 def can_change_role(tenant, role):
     if role.slug in {"super_admin", "superadmin"}:
         return False
-    if role.slug == "owner" and not (tenant.is_super_admin or tenant.platform_admin or tenant.is_organization_owner):
+    if role.slug == "owner" and not can_manage_owner_accounts(tenant):
         return False
     return all(tenant.has_permission(permission.code) for permission in role.permissions)
 
@@ -45,11 +64,16 @@ async def access_ids(db, model, identifier):
     return set((await db.scalars(select(column).where(table.c.user_id == identifier))).all())
 
 
-async def lock_user_access(db, tenant, user_id):
+async def lock_user_account(db, tenant, user_id):
     user = await BaseRepository(db, tenant).get_by_id(user_id, User, for_update=True)
     require_account_access(user, tenant)
     accounts = User.__table__
     await db.execute(update(accounts).where(accounts.c.id == user.id).values(updated_at=accounts.c.updated_at))
+    return user
+
+
+async def lock_user_access(db, tenant, user_id):
+    user = await lock_user_account(db, tenant, user_id)
     if tenant.branch_ids:
         current_branches = await access_ids(db, UserBranch, user_id)
         if current_branches - set(tenant.branch_ids) or (
@@ -233,21 +257,25 @@ async def update_user(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
-    repo = BaseRepository(db, tenant)
-    user = await repo.get_by_id(user_id, User)
-    require_account_access(user, tenant)
-    await db.refresh(user, ["roles"])
+    user = await lock_user_account(db, tenant, user_id)
+    await db.refresh(user, ["roles", "email", "status"])
     data = body.model_dump(exclude_unset=True)
     if user.is_super_admin and "status" in data and data["status"] != "ACTIVE":
         raise ConflictException("Ana platform hesabı kullanıcı ekranından kapatılamaz")
-    if "email" in data:
+    email_changed = "email" in data and data["email"] != user.email
+    password = data.pop("password", None)
+    if "status" in data:
+        data["status"] = UserStatus(data["status"])
+    status_changed = data.get("status", user.status) != user.status
+    revoke_sessions = password is not None or status_changed
+    if email_changed or revoke_sessions:
+        await require_owner_account_mutation_access(db, tenant, user)
+    if email_changed:
         table = User.__table__
         if (await db.execute(select(table.c.id).where(table.c.email == data["email"], table.c.id != user.id))).first():
             raise ConflictException("Bu e-posta zaten kayıtlı")
-    if "password" in data and data["password"]:
-        user.password_hash = hash_password(data.pop("password"))
-    if "status" in data and data["status"]:
-        data["status"] = UserStatus(data["status"])
+    if password:
+        user.password_hash = hash_password(password)
     for k, v in data.items():
         setattr(user, k, v)
     user.updated_by = current_user.id
@@ -256,6 +284,8 @@ async def update_user(
     except IntegrityError as exc:
         await db.rollback()
         raise ConflictException("Bu e-posta zaten kayıtlı veya kullanıcı ilişkisi geçersiz") from exc
+    if revoke_sessions or email_changed:
+        await AuthService(db).invalidate_account_tokens(user.id, revoke_sessions=revoke_sessions)
     return success_response(user_dict(user), "Kullanıcı güncellendi")
 
 
@@ -266,12 +296,13 @@ async def delete_user(
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     repo = BaseRepository(db, tenant)
-    user = await repo.get_by_id(user_id, User)
-    require_account_access(user, tenant)
+    user = await lock_user_account(db, tenant, user_id)
     if user.is_super_admin:
         raise ConflictException("Ana platform hesabı kullanıcı ekranından silinemez")
+    await require_owner_account_mutation_access(db, tenant, user)
     user.status = UserStatus.PASSIVE
     await repo.soft_delete(user)
+    await AuthService(db).invalidate_account_tokens(user.id, revoke_sessions=True)
     return success_response(message="Kullanıcı pasife alındı")
 
 
@@ -323,6 +354,8 @@ async def assign_branches(
     if any(branch.organization_id != user.organization_id for branch in branches):
         raise ForbiddenException()
     current_ids = await access_ids(db, UserBranch, user_id)
+    if current_ids != branch_ids:
+        await require_owner_account_mutation_access(db, tenant, user)
     if current_ids - branch_ids:
         await db.execute(UserBranch.__table__.delete().where(UserBranch.user_id == user_id,
             UserBranch.branch_id.in_(current_ids - branch_ids)))

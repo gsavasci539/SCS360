@@ -127,6 +127,92 @@ async def test_owner_account_crud_loads_roles_and_cannot_modify_the_platform_ide
         assert (await db.get(User, data["root"].id)).status.value == "ACTIVE"
 
 
+@pytest.mark.parametrize("change", ["password", "email", "status", "delete"])
+async def test_admin_account_changes_invalidate_web_and_native_tokens(platform_client, monkeypatch, change):
+    from httpx import ASGITransport, AsyncClient
+
+    from app.core.security import hash_token
+    from app.core.web_session import CSRF_HEADER, REFRESH_COOKIE, settings as web_session_settings
+    from app.infrastructure.models.models import PasswordResetToken, RefreshToken
+    from app.main import app
+
+    native, sessions, data = platform_client
+    _, _, school = await plan_and_tenant(native, data)
+    async with sessions() as db:
+        owner = await db.scalar(select(User).where(User.email == school["owner_email"]))
+    owner_auth = headers(owner)
+    credentials = {"email": "session-staff@example.com", "password": "Old-Acceptance-2026!"}
+    staff = await native.post("/api/users", headers=owner_auth, json={
+        **credentials, "first_name": "Session", "last_name": "Staff",
+    })
+    assert staff.status_code == 200, staff.text
+    user_id = staff.json()["data"]["id"]
+    user_url = f"/api/users/{user_id}"
+    recovery = str(uuid4())
+    async with sessions() as db:
+        db.add(PasswordResetToken(user_id=UUID(user_id), token_hash=hash_token(recovery),
+            expires_at=datetime.now(UTC) + timedelta(hours=1)))
+        await db.commit()
+
+    origin = "https://test"
+    monkeypatch.setattr(web_session_settings, "CORS_ORIGINS", origin)
+    monkeypatch.setattr(web_session_settings, "APP_ENV", "staging")
+    origin_headers = {"Origin": origin}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url=origin) as web:
+        native_login = await native.post("/api/auth/login", json=credentials)
+        web_login = await web.post("/api/auth/web/login", headers=origin_headers, json=credentials)
+        assert native_login.status_code == web_login.status_code == 200
+        native_session = native_login.json()["data"]
+        native_access = {"Authorization": "Bearer " + native_session["access_token"]}
+        native_refresh = {"refresh_token": native_session["refresh_token"]}
+        web_refresh = {**origin_headers, CSRF_HEADER: web_login.json()["data"]["csrf_token"]}
+        session_hashes = {hash_token(native_refresh["refresh_token"]), hash_token(web.cookies[REFRESH_COOKIE])}
+
+        updated_credentials = credentials.copy()
+        if change == "password":
+            updated_credentials["password"] = "New-Acceptance-2026!"
+            changed = await native.put(user_url, headers=owner_auth, json={"password": updated_credentials["password"]})
+        elif change == "email":
+            updated_credentials["email"] = "updated-session-staff@example.com"
+            changed = await native.put(user_url, headers=owner_auth, json={"email": updated_credentials["email"]})
+        elif change == "status":
+            disabled = await native.put(user_url, headers=owner_auth, json={"status": "PASSIVE"})
+            assert disabled.status_code == 200, disabled.text
+            assert (await web.get("/api/auth/me")).status_code == 403
+            changed = await native.put(user_url, headers=owner_auth, json={"status": "ACTIVE"})
+        else:
+            changed = await native.delete(user_url, headers=owner_auth)
+        assert changed.status_code == 200, changed.text
+
+        async with sessions() as db:
+            revoked_at = (await db.scalars(select(RefreshToken.revoked_at).where(
+                RefreshToken.token_hash.in_(session_hashes),
+            ))).all()
+            assert len(revoked_at) == 2
+            assert all((timestamp is None) == (change == "email") for timestamp in revoked_at)
+            assert await db.scalar(select(PasswordResetToken.used_at).where(
+                PasswordResetToken.token_hash == hash_token(recovery),
+            )) is not None
+
+        expected_refresh_status = 200 if change == "email" else 401
+        assert (await native.get("/api/auth/me", headers=native_access)).status_code == expected_refresh_status
+        assert (await web.get("/api/auth/me")).status_code == expected_refresh_status
+        assert (await native.post("/api/auth/refresh", json=native_refresh)).status_code == expected_refresh_status
+        assert (await web.post("/api/auth/web/refresh", headers=web_refresh)).status_code == expected_refresh_status
+        rejected_recovery = await native.post("/api/auth/reset-password",
+            json={"token": recovery, "new_password": "Unused-Acceptance-2026!"})
+        assert rejected_recovery.status_code == 422, rejected_recovery.text
+
+        expected_login_status = 401 if change == "delete" else 200
+        new_native = await native.post("/api/auth/login", json=updated_credentials)
+        new_web = await web.post("/api/auth/web/login", headers=origin_headers, json=updated_credentials)
+        assert new_native.status_code == new_web.status_code == expected_login_status
+        if change != "delete":
+            native_access = {"Authorization": "Bearer " + new_native.json()["data"]["access_token"]}
+            assert (await native.get("/api/auth/me", headers=native_access)).json()["data"]["id"] == user_id
+            assert (await web.get("/api/auth/me")).json()["data"]["id"] == user_id
+
+
 async def test_expired_or_closed_school_cannot_use_old_token_but_can_open_billing(platform_client):
     client, sessions, data = platform_client
     plan, tenant, body = await plan_and_tenant(client, data)
@@ -187,3 +273,71 @@ async def test_catalog_changes_do_not_reprice_existing_membership_and_school_can
     assert access.status_code == 200 and access.json()["data"]["organization_id"] == tenant["organization_id"], access.text
     snapshot = access.json()["data"]["package"]
     assert snapshot["price"] == "100.00" and snapshot["student_limit"] == 1
+
+
+async def test_branch_scoped_org_admin_cannot_change_owner_account_access(platform_client):
+    from app.infrastructure.models.models import Branch, Role, UserBranch, UserRole
+
+    client, sessions, data = platform_client
+    _, tenant, body = await plan_and_tenant(client, data, branch_limit=2, user_limit=3)
+    org_id = UUID(tenant["organization_id"])
+    async with sessions() as db:
+        owner = await db.scalar(select(User).where(User.email == body["owner_email"]))
+        org_admin_role = await db.scalar(select(Role).where(Role.organization_id == org_id, Role.slug == "org_admin"))
+        owner_role = await db.scalar(select(Role).where(Role.organization_id == org_id, Role.slug == "owner"))
+        branch = Branch(name="Main campus", organization_id=org_id)
+        other_branch = Branch(name="Second campus", organization_id=org_id)
+        admin = User(email="org-admin@test.invalid", password_hash="unused", first_name="School", last_name="Admin", organization_id=org_id)
+        staff = User(email="ordinary-staff@test.invalid", password_hash="unused", first_name="School", last_name="Staff", organization_id=org_id)
+        db.add_all([branch, other_branch, admin, staff])
+        await db.flush()
+        db.add_all([
+            UserRole(user_id=admin.id, role_id=org_admin_role.id),
+            UserBranch(user_id=owner.id, branch_id=branch.id),
+            UserBranch(user_id=admin.id, branch_id=branch.id),
+            UserBranch(user_id=admin.id, branch_id=other_branch.id),
+            UserBranch(user_id=staff.id, branch_id=branch.id),
+        ])
+        await db.commit()
+
+    auth = headers(admin)
+    owner_path = f"/api/users/{owner.id}"
+    staff_update = await client.put(f"/api/users/{staff.id}", headers=auth, json={
+        "first_name": "Updated Staff", "status": "PASSIVE",
+    })
+    assert staff_update.status_code == 200, staff_update.text
+    assert staff_update.json()["data"]["first_name"] == "Updated Staff"
+    assert staff_update.json()["data"]["status"] == "PASSIVE"
+
+    owner_update = await client.put(owner_path, headers=auth, json={
+        "first_name": "Updated Owner", "email": owner.email, "status": "ACTIVE", "password": None,
+    })
+    assert owner_update.status_code == 200, owner_update.text
+    assert owner_update.json()["data"]["first_name"] == "Updated Owner"
+    for mutation in (
+        {"email": "different-owner@test.invalid"},
+        {"password": "SyntheticPassword123!"},
+        {"status": "PASSIVE"},
+    ):
+        result = await client.put(owner_path, headers=auth, json=mutation)
+        assert result.status_code == 403, result.text
+    assert (await client.delete(owner_path, headers=auth)).status_code == 403
+
+    branch_payload = {"branch_ids": [str(other_branch.id)]}
+    assert (await client.post(f"{owner_path}/branches", headers=auth, json=branch_payload)).status_code == 403
+    assert (await client.put(f"{owner_path}/access", headers=auth, json={
+        **branch_payload, "role_ids": [str(owner_role.id)],
+    })).status_code == 403
+
+    async with sessions() as db:
+        saved = await db.get(User, owner.id)
+        assert (saved.email, saved.password_hash, saved.status.value, saved.deleted_at) == (
+            owner.email, owner.password_hash, "ACTIVE", None,
+        )
+        assert list(await db.scalars(select(UserBranch.branch_id).where(UserBranch.user_id == owner.id))) == [branch.id]
+
+    authorized = await client.put(owner_path, headers=headers(owner), json={"email": "authorized-owner@test.invalid"})
+    assert authorized.status_code == 200, authorized.text
+    root_auth = {**headers(data["root"]), "X-SCS360-Organization-Id": str(org_id)}
+    assigned = await client.post(f"{owner_path}/branches", headers=root_auth, json=branch_payload)
+    assert assigned.status_code == 200, assigned.text

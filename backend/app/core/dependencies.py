@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import Depends, Header, Request
@@ -16,7 +17,7 @@ from app.core.exceptions import ForbiddenException, UnauthorizedException
 from app.core.security import verify_access_token
 from app.core.tenant import TenantContext, effective_roles
 from app.core.web_session import ACCESS_COOKIE, require_csrf
-from app.infrastructure.models.models import Role, User, UserStatus
+from app.infrastructure.models.models import RefreshToken, Role, User, UserStatus
 
 security = HTTPBearer(auto_error=False)
 
@@ -53,6 +54,24 @@ async def get_current_user(
         raise UnauthorizedException("Kullanıcı bulunamadı")
     if user.status != UserStatus.ACTIVE:
         raise ForbiddenException("Hesabınız aktif değil")
+    # Previously issued access tokens retain their signed expiration during rollout.
+    if "sid" in payload:
+        try:
+            family_id = UUID(payload["sid"])
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise UnauthorizedException("Geçersiz oturum") from exc
+        active_session = await db.scalar(
+            select(RefreshToken.id)
+            .where(
+                RefreshToken.user_id == parsed_user_id,
+                RefreshToken.family_id == family_id,
+                RefreshToken.revoked_at.is_(None),
+                RefreshToken.expires_at > datetime.now(UTC),
+            )
+            .limit(1)
+        )
+        if active_session is None:
+            raise UnauthorizedException("Oturum sona erdi")
     from app.core.platform_workspace import select_workspace
     workspace_user = await select_workspace(request, db, user)
     if workspace_user is not None:
