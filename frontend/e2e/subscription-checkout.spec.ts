@@ -1,8 +1,12 @@
 import { expect, test } from "./fixtures";
 
 const periods = [
-  { title: "aylık", code: "SCS360-KAMPUS-MONTHLY", months: 1, amount: 3990, formatted: "₺3.990,00", viewport: { width: 1440, height: 950 } },
-  { title: "yıllık", code: "SCS360-KAMPUS-ANNUAL", months: 12, amount: 39900, formatted: "₺39.900,00", viewport: { width: 390, height: 844 } },
+  { name: "Başlangıç", title: "aylık", code: "SCS360-BASLANGIC-MONTHLY", months: 1, amount: 1990, formatted: "₺1.990,00", viewport: { width: 1440, height: 950 } },
+  { name: "Başlangıç", title: "yıllık", code: "SCS360-BASLANGIC-ANNUAL", months: 12, amount: 19900, formatted: "₺19.900,00", viewport: { width: 390, height: 844 } },
+  { name: "Kampüs", title: "aylık", code: "SCS360-KAMPUS-MONTHLY", months: 1, amount: 3990, formatted: "₺3.990,00", viewport: { width: 1440, height: 950 } },
+  { name: "Kampüs", title: "yıllık", code: "SCS360-KAMPUS-ANNUAL", months: 12, amount: 39900, formatted: "₺39.900,00", viewport: { width: 390, height: 844 } },
+  { name: "Kurumsal", title: "aylık", code: "SCS360-KURUMSAL-MONTHLY", months: 1, amount: 7990, formatted: "₺7.990,00", viewport: { width: 1440, height: 950 } },
+  { name: "Kurumsal", title: "yıllık", code: "SCS360-KURUMSAL-ANNUAL", months: 12, amount: 79900, formatted: "₺79.900,00", viewport: { width: 390, height: 844 } },
 ] as const;
 const hostedOrigin = "https://sandbox-api.iyzipay.com";
 
@@ -17,7 +21,7 @@ function addCalendarMonths(value: string, count: number) {
 }
 
 for (const period of periods) {
-  test(`${period.title} satış paketi kayıt ve izole kart ödemesiyle bir kez etkinleşir`, async ({ page, context, request, baseURL }) => {
+  test(`${period.name} ${period.title} satış paketi kayıt ve izole kart ödemesiyle bir kez etkinleşir`, async ({ page, context, request, baseURL }) => {
     test.skip(process.env.SCS360_ACCEPTANCE_SAAS_GATEWAY !== "1", "Requires a disposable local payment provider");
     const origin = new URL(baseURL!).origin;
     const callback = new URL("/api/subscription/iyzico/callback", origin).href;
@@ -47,7 +51,7 @@ for (const period of periods) {
     await page.setViewportSize(period.viewport);
     await page.goto("/fiyatlandirma");
     if (period.months === 12) await page.getByRole("button", { name: "Yıllık", exact: true }).click();
-    const offer = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Kampüs", exact: true }) });
+    const offer = page.getByRole("article").filter({ has: page.getByRole("heading", { name: period.name, exact: true }) });
     await expect(offer).toContainText(period.formatted);
     await expect(offer.getByRole("link", { name: "Paketi seç", exact: true })).toHaveAttribute("href", `/kayit?paket=${plan.id}`);
     await offer.getByRole("link", { name: "Paketi seç", exact: true }).click();
