@@ -1,10 +1,13 @@
 import json
+from types import SimpleNamespace
 from uuid import uuid4
 
 from cryptography.fernet import Fernet
 import pytest
 
 from app.application.services.payment_readiness import configuration, public_state, report
+from app.application.services.saas_gateway import SaasGateway
+from app.core.exceptions import AppException
 
 
 def settings(target="saas"):
@@ -69,3 +72,35 @@ def test_local_callback_is_distinguished_from_external_provider_acceptance():
     assert result["available"] is True
     assert "PUBLIC_HTTPS_CALLBACK_REQUIRED_FOR_PROVIDER_ACCEPTANCE" in result["warnings"]
     assert result["provider_verified"] is False
+
+
+@pytest.mark.parametrize("overrides", [
+    {"APP_ENV": "staging"},
+    {"APP_ENV": "production"},
+    {"SAAS_IYZICO_BASE_URL": "https://sandbox-api.iyzipay.com/unexpected"},
+    {"SAAS_IYZICO_CALLBACK_URL": "ftp://127.0.0.1/api/subscription/iyzico/callback"},
+])
+def test_saas_gateway_rejects_configuration_blocked_by_readiness(overrides):
+    source = SimpleNamespace(**{**settings(), **overrides})
+    gateway = SaasGateway(source)
+    assert gateway.available() is False
+    with pytest.raises(AppException) as failure:
+        gateway.configured()
+    assert failure.value.status_code == 503
+
+
+@pytest.mark.parametrize("sandbox", [True, False])
+def test_saas_gateway_preserves_recovery_when_new_payments_are_disabled(sandbox):
+    source = SimpleNamespace(**settings())
+    if sandbox:
+        source.APP_ENV = "test"
+        source.SAAS_IYZICO_CALLBACK_URL = "http://127.0.0.1:8000/api/subscription/iyzico/callback"
+        source.SAAS_PORTAL_URL = "http://127.0.0.1:5173"
+    else:
+        source.APP_ENV = "production"
+        source.SAAS_IYZICO_BASE_URL = "https://api.iyzipay.com"
+    gateway = SaasGateway(source)
+    assert gateway.available() is True
+    source.SAAS_PAYMENT_ENABLED = False
+    assert gateway.available() is False
+    assert gateway.return_url() == source.SAAS_PORTAL_URL + "/subscription"

@@ -1562,3 +1562,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Geçici PostgreSQL 18, Edge ve izole ödeme sağlayıcısıyla Başlangıç aylık/yıllık (1.990/19.900 TL) ile Kurumsal aylık/yıllık (7.990/79.900 TL) için **4 PASS**. Dört ayrı sentetik kurumun satış seçimi, kurum kaydı, çerez oturumu, doğru tutar ve 1/12 takvim aylık dönem doğrulandı.
 - Sağlayıcı incelemesinde çalışma alanı kapalı kaldı. Onaydan sonra erişim açıldı. Aynı ödeme bildirimi ve durum sorgusu sonraki bir faturayı oluşturmadı, bitişi değiştirmedi. Geçici PostgreSQL ve test sunucuları kaldırıldı. Gerçek tahsilat, saha verisi ve canlı dağıtım yok.
 - Kampüs aylık/yıllık kabulü `283837ec7cecb3051195033789545c5d9bd8c934` kaydında, değişmeyen senaryolar tekrarlanmadı. Test kaynağı `7b3df770905941521b5db3beb9f732b9b25df986`. Sıradaki dış kabul, sağlayıcının onaylı HTTPS callback ortamında ayrı sandbox anahtarıyla doğrulamadır.
+
+### 1 Aralık 2026 — SaaS ödeme geçidi yapılandırma güvenliği
+
+- SaaS geçidi, hazırlık denetimiyle aynı yapılandırma kurallarını uyguluyor. Sandbox staging ve üretim yapılandırmalarında, geçersiz sağlayıcı ve dönüş adresleri de çalışma anında reddediliyor. Yeni ödemeler kapalıyken geçerli yapılandırmayla bekleyen ödemenin sonucu alınabiliyor.
+- Geçici SQLite ve izole sağlayıcıyla ödeme hazırlığı ve üyelik ödeme regresyonları **34 PASS**. PostgreSQL parametreli **15** senaryo bu koşuda atlandı.
+- iyzico SaaS sandbox anahtarları ve izole dış HTTPS callback yapılandırması bekleniyor. Sağlandığında ayrı test kurumlarında 1 ve 12 takvim ayı, onay sonrası erişim ve aynı bildirimin tekrarıyla süre/fatura değişmemesi doğrulanacak. Canlı ödeme ve dağıtım yapılmadı.

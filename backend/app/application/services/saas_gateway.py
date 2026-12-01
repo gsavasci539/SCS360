@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from cryptography.fernet import Fernet, InvalidToken
 
 from app.application.services.online_payment_service import IyzicoGateway
+from app.application.services.payment_readiness import configuration
 from app.core.config import get_settings
 from app.core.exceptions import AppException
 
@@ -30,30 +31,11 @@ class SaasGateway(IyzicoGateway):
             raise AppException("Üyelik ödeme şifreleme anahtarı yapılandırılmamış", status_code=503) from exc
 
     def configured(self):
-        try:
-            super().configured()
-            callback = urlparse(self.settings.IYZICO_CALLBACK_URL)
-            portal = urlparse(self.source.SAAS_PORTAL_URL)
-            _ = callback.port, portal.port
-        except ValueError as exc:
-            raise AppException("Üyelik ödeme adresleri geçersiz", status_code=503) from exc
-        if not callback.hostname or callback.username or callback.password or callback.query or callback.fragment or callback.path != "/api/subscription/iyzico/callback":
-            raise AppException("Üyelik ödeme dönüş adresi geçersiz", status_code=503)
-        local = self.source.APP_ENV in {"development", "test"} and portal.hostname in {"localhost", "127.0.0.1"}
-        if (portal.scheme != "https" and not (local and portal.scheme == "http")) or not portal.hostname or portal.username or portal.password or portal.query or portal.fragment or portal.path not in {"", "/"}:
-            raise AppException("Üyelik portal adresi geçersiz", status_code=503)
-        if self.source.APP_ENV == "production" and urlparse(self.settings.IYZICO_BASE_URL).hostname != "api.iyzipay.com":
-            raise AppException("Üretim üyeliği test tahsilatıyla açılamaz", status_code=503)
-        self.cipher()
+        if not configuration(self.source, "saas")["configured"]:
+            raise AppException("Üyelik ödeme sağlayıcısı yapılandırması geçersiz veya eksik", status_code=503)
 
     def available(self):
-        if not self.source.SAAS_PAYMENT_ENABLED:
-            return False
-        try:
-            self.configured()
-            return True
-        except AppException:
-            return False
+        return configuration(self.source, "saas")["available"]
 
     def seal(self, values):
         return self.cipher().encrypt(json.dumps(values, separators=(",", ":")).encode()).decode()

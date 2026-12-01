@@ -764,3 +764,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 
 - **1 Aralık 2026, paket ödeme matrisi:** Başlangıç ve Kurumsal aylık/yıllık 4 PASS (PostgreSQL 18, Edge, izole sağlayıcı). Önceki Kampüs kabulü ile altı seçenek kapsandı. Kaynak `7b3df770905941521b5db3beb9f732b9b25df986`. Gerçek sağlayıcı sandbox ve canlı kabulü açık.
+
+- **1 Aralık 2026, SaaS ödeme geçidi güvenliği.** Hazırlık ve geçit aynı yapılandırma kurallarını kullanıyor. Geçici SQLite ve izole sağlayıcıyla **34 PASS, 15 PostgreSQL senaryosu atlandı**. Gerçek iyzico sandbox aylık/yıllık kabulü için ayrı SaaS anahtarları ve izole dış HTTPS callback bekleniyor.
