@@ -27,14 +27,25 @@ BRANCH=codex/source-sync-20261111
 IP=${SCS360_HOST:?SCS360_HOST gerekli}
 DOMAIN=scs360.com.tr
 KEY=${SCS360_SSH_KEY:?SCS360_SSH_KEY gerekli}
+MODE=deploy
+COMMIT=
+if (( $# )); then
+  if [[ $# != 2 || $1 != --preflight || ! $2 =~ ^localhost/scs360/backend:amd64-[0-9a-f]{12}-[0-9]{8}-[0-9]{6}$ ]]; then
+    echo 'Kullanım: publish-oracle-release.sh [--preflight YÜKLÜ_BACKEND_IMAGE]' >&2
+    exit 2
+  fi
+  MODE=preflight
+  IMAGE=$2
+fi
 WORK=$(mktemp -d /tmp/scs360-rebuild.XXXXXX)
 STAMP=$(date +%Y%m%d-%H%M%S)
 SSH=(-i "$KEY" -o IdentitiesOnly=yes -o ConnectTimeout=15)
 cleanup() { if [[ -d "$WORK/podman-root" ]]; then podman unshare rm -rf -- "$WORK/podman-root" 2>/dev/null || true; fi; rm -rf -- "$WORK" 2>/dev/null || true; }
 trap cleanup EXIT
 trap 'echo "HATA: Cloud Shell satir $LINENO" >&2' ERR
-for x in git ssh curl python3 podman tar gzip; do command -v "$x" >/dev/null; done
 test -f "$KEY"
+if [[ $MODE == deploy ]]; then
+for x in git ssh curl python3 podman tar gzip; do command -v "$x" >/dev/null; done
 echo '===== 1. GITHUB KAYNAK KONTROLÜ ====='
 git clone --depth 1 --single-branch --branch "$BRANCH" "$REPO" "$WORK/repo"
 bash "$WORK/repo/scripts/check-source-artifacts.sh"
@@ -108,7 +119,8 @@ echo '===== 5. SUNUCUYA AKTAR ====='
 "${POD[@]}" save --format docker-archive "$IMAGE" | gzip -1 | ssh -T "${SSH[@]}" "ubuntu@$IP" 'bash -o pipefail -c "gzip -dc | sudo docker load"'
 ssh -T "${SSH[@]}" "ubuntu@$IP" "cat > /tmp/scs360-frontend-$STAMP.tgz" < "$WORK/frontend.tgz"
 echo '===== 6. DEPLOY ====='
-ssh -T "${SSH[@]}" "ubuntu@$IP" "sudo env NEW_IMAGE='$IMAGE' STAMP='$STAMP' COMMIT='$COMMIT' bash -se" <<'REMOTE'
+fi
+ssh -T "${SSH[@]}" "ubuntu@$IP" "sudo env NEW_IMAGE='$IMAGE' STAMP='$STAMP' COMMIT='$COMMIT' MODE='$MODE' bash -se" <<'REMOTE'
 set -Eeuo pipefail
 umask 077
 verify_web_files() {
@@ -134,15 +146,90 @@ verify_web_files() {
 
 APP=/opt/scs360
 COMPOSE="$APP/compose.yml"
+cd "$APP"
+exec 9>>"$APP/.rebuild.lock"
+flock -n 9 || { echo 'Başka bir yayın işlemi çalışıyor.'; exit 1; }
+DC=(docker compose -p scs360-new -f "$COMPOSE" --env-file "$APP/.env")
+
+run_backend_preflight() {
+  echo '===== BACKEND ORTAM ÖN KONTROLÜ ====='
+  "$@" run -T --rm --no-deps --pull never --entrypoint python backend - <<'PREFLIGHT'
+import os
+from urllib.parse import urlsplit
+
+from pydantic import ValidationError
+from app.core.config import get_settings
+
+
+def redis_configuration_issue():
+    raw = os.environ.get("RATE_LIMIT_STORAGE_URI", "").strip()
+    if not raw or raw == "memory://":
+        return "Etkin değerde Redis adresi yok."
+    try:
+        uri = urlsplit(raw)
+        host = uri.hostname or ""
+    except ValueError:
+        return "Redis adresi geçerli URL biçiminde değil."
+    if uri.scheme not in {"redis", "rediss"} or not host:
+        return "Redis adresinin protokolünü ve sunucu adını kontrol edin."
+    if host in {"localhost", "127.0.0.1", "::1"} or host.endswith(".localhost"):
+        return "Backend konteynerinin kendi loopback adresi kullanılmış."
+    if uri.scheme == "redis" and host != "rate-limit-store":
+        return "Uzak Redis için rediss:// kullanın. redis:// yalnız özel Compose ağı üzerindeki rate-limit-store hizmeti içindir."
+    if not uri.password or len(uri.password) < 32 or "replace" in uri.password.lower():
+        return "Redis parolası eksik, 32 karakterden kısa veya örnek değer."
+    return "Etkin Redis adresi üretim doğrulamasından geçmedi."
+
+
+try:
+    settings = get_settings()
+except ValidationError as exc:
+    checks = (
+        "APP_ENV", "CHATBOT_LLM_PROVIDER", "JWT_SECRET_KEY", "ORGANIZATION_TAX_NUMBER_ENCRYPTION_KEY",
+        "tax identifier key", "CORS", "PASSWORD_RESET_URL", "callback", "DATABASE_URL"
+    )
+    errors = exc.errors(include_input=False, include_context=False)
+    relevant = {name for err in errors for name in checks
+                if name.lower() in err["msg"].lower() or name.lower() in str(err["loc"]).lower()}
+    if any("redis" in err["msg"].lower() or "rate_limit_storage_uri" in str(err["loc"]).lower() for err in errors):
+        raise SystemExit("RATE_LIMIT_STORAGE_URI: " + redis_configuration_issue()) from None
+    raise SystemExit("Geçersiz backend ortamı. Kontrol edilecek ayarlar: " + (", ".join(sorted(relevant)) or "backend.env")) from None
+
+if settings.APP_ENV.strip().lower() != "production":
+    raise SystemExit("Canlı yayın ön kontrolü: APP_ENV=production olmalı.")
+if not urlsplit(settings.DATABASE_URL).scheme.startswith("postgresql"):
+    raise SystemExit("Canlı yayın ön kontrolü: PostgreSQL DATABASE_URL gerekli.")
+if "https://scs360.com.tr" not in settings.cors_origins_list:
+    raise SystemExit("Canlı yayın ön kontrolü: CORS_ORIGINS ana sitenin HTTPS adresini içermeli.")
+try:
+    from redis import Redis
+    with Redis.from_url(settings.RATE_LIMIT_STORAGE_URI, socket_connect_timeout=4, socket_timeout=4) as connection:
+        if not connection.ping():
+            raise RuntimeError("Redis PING failed")
+except Exception as exc:
+    raise SystemExit("RATE_LIMIT_STORAGE_URI biçimi geçerli. Redis PING başarısız. Ağı, parolayı ve TLS ayarını kontrol edin ("
+                     + type(exc).__name__ + ").") from None
+print("Backend yapılandırması ve Redis PING doğrulandı.")
+PREFLIGHT
+}
+
+probe_candidate() (
+  docker image inspect "$NEW_IMAGE" >/dev/null 2>&1 || { echo 'Bu backend imajı sunucuda bulunamadı.' >&2; exit 1; }
+  override=$(mktemp /tmp/scs360-compose-preflight.XXXXXX)
+  trap 'rm -f -- "$override"' EXIT
+  printf 'services:\n  backend:\n    image: %s\n' "$NEW_IMAGE" > "$override"
+  run_backend_preflight "${DC[@]}" -f "$override"
+)
+probe_candidate
+if [[ $MODE == preflight ]]; then
+  exit 0
+fi
+
 BACKUP="$APP/backups/$STAMP"
 WEB=/var/www/scs360
 STAGE="/var/www/.scs360-stage-$STAMP"
 OLD_WEB="/var/www/.scs360-old-$STAMP"
 ARCHIVE="/tmp/scs360-frontend-$STAMP.tgz"
-cd "$APP"
-exec 9>"$APP/.rebuild.lock"
-flock -n 9 || { echo 'Baska deploy calisiyor'; exit 1; }
-DC=(docker compose -p scs360-new -f "$COMPOSE" --env-file "$APP/.env")
 mkdir -p "$BACKUP" "$STAGE"
 cp -a "$COMPOSE" "$APP/.env" "$APP/backend.env" "$BACKUP/"
 OLD_IMAGE=$(docker inspect scs360-new-backend-1 --format '{{.Config.Image}}')
@@ -158,7 +245,6 @@ mv -- "$STAGE/.scs360-release.sha256" "$WEB_MANIFEST"
 chmod -R a+rX "$STAGE"
 test -d "$WEB"; test ! -L "$WEB"; test ! -e "$OLD_WEB"
 test "$(docker inspect scs360-new-db-1 --format '{{.State.Health.Status}}')" = healthy
-docker image inspect "$NEW_IMAGE" >/dev/null
 # Do not migrate while another worker could be writing to the DB.
 if [[ -n $(docker ps --filter label=com.docker.compose.project=scs360-new --filter label=com.docker.compose.service=worker -q) ]]; then echo 'Aktif worker var, deploy durduruldu'; exit 1; fi
 PHASE=before_migration
@@ -218,41 +304,6 @@ path.write_text(''.join(lines))
 print('backend.image degisti:', original.strip(), '->', new_image)
 PY
 "${DC[@]}" config -q
-echo '===== BACKEND ORTAM ÖN KONTROLÜ ====='
-"${DC[@]}" run -T --rm --no-deps backend python - <<'PREFLIGHT'
-from urllib.parse import urlsplit
-
-from pydantic import ValidationError
-from app.core.config import get_settings
-
-try:
-    settings = get_settings()
-except ValidationError as exc:
-    checks = (
-        "APP_ENV", "CHATBOT_LLM_PROVIDER", "JWT_SECRET_KEY", "ORGANIZATION_TAX_NUMBER_ENCRYPTION_KEY",
-        "tax identifier key", "CORS", "redis", "PASSWORD_RESET_URL", "callback", "DATABASE_URL"
-    )
-    relevant = sorted({name for err in exc.errors(include_input=False, include_context=False)
-                       for name in checks if name.lower() in err["msg"].lower()
-                       or name.lower() in str(err["loc"]).lower()})
-    raise SystemExit("Geçersiz backend ortamı. Kontrol edilecek ayarlar: " + (", ".join(relevant) or "backend.env")) from None
-
-if settings.APP_ENV.strip().lower() != "production":
-    raise SystemExit("Canlı yayın ön kontrolü: backend.env içinde APP_ENV=production olmalı.")
-if not urlsplit(settings.DATABASE_URL).scheme.startswith("postgresql"):
-    raise SystemExit("Canlı yayın ön kontrolü: PostgreSQL DATABASE_URL gerekli.")
-if "https://scs360.com.tr" not in settings.cors_origins_list:
-    raise SystemExit("Canlı yayın ön kontrolü: CORS_ORIGINS ana sitenin HTTPS adresini içermeli.")
-try:
-    from redis import Redis
-    with Redis.from_url(settings.RATE_LIMIT_STORAGE_URI, socket_connect_timeout=4, socket_timeout=4) as connection:
-        if not connection.ping():
-            raise RuntimeError("Redis PING failed")
-except Exception as exc:
-    raise SystemExit("Hız sınırı deposuna erişilemiyor. RATE_LIMIT_STORAGE_URI ve Redis ağını kontrol edin ("
-                     + type(exc).__name__ + ").") from None
-print("Backend yapılandırması ve Redis erişimi doğrulandı.")
-PREFLIGHT
 "${DC[@]}" run -T --interactive=false --rm --no-deps backend python -m alembic heads
 echo '===== 7. BACKEND DURDUR / DB YEDEK ====='
 BACKEND_STOPPING=1
@@ -290,6 +341,9 @@ rm -f "$ARCHIVE"
 docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
 echo "DEPLOY BASARILI: $COMMIT; YEDEK: $BACKUP"
 REMOTE
+if [[ $MODE == preflight ]]; then
+  exit 0
+fi
 echo '===== 10. PUBLIC HTTPS TEST ====='
 if ! verify_web_files "$DOMAIN" "$WORK/frontend-release.sha256" "$WORK/public-response"; then
   echo 'Sunucudaki doğrulama geçti. Kamuya açık HTTPS henüz derlenen web dosyalarını vermiyor.' >&2

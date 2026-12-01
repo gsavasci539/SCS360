@@ -798,3 +798,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **2 Aralık 2026, Web çıkış ve oturum geri yükleme.** İzole 25 Vitest PASS, TypeScript PASS. Çerezli çıkış yanıtı alınamadığında uyarı ve yeniden deneme, oturum değiştiren gecikmiş yanıt ve başarılı çıkış doğrulandı. Dış HTTPS tarayıcı kabulü ayrı.
 
 - **2 Aralık 2026, Expo güvenli oturum saklama.** 11 Node PASS ve Android/iOS/Web Metro JS export PASS. Native SecureStore cihaz geçişi ve izole HTTPS sunucu çıkışı açık. Ayrı Expo Web derleme hedefinde yeniden yükleme yeniden giriş gerektirir.
+
+- **2 Aralık 2026, Oracle Redis ön kontrolü.** Yüklü backend imajı ile yeni derleme olmadan etkin ayarlar ve PING denenebilir. İzole Compose kapsamı ve 7 sentetik senaryo PASS. Gerçek Oracle ağı ve erişim kabulü açık.
