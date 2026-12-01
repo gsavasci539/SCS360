@@ -1651,3 +1651,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Üretim Web kilit dosyası için npm audit ve 28 doğrudan backend pini için pip-audit bilinen bulgu bildirmedi. Backend geçişli bağımlılıkları bu denetime dahil değildi.
 
 - Web çıkışında çerezli oturum sunucuda kapanmazsa yeniden deneme gösterilir. Bearer oturumunda yerel çıkış ve doğrulanmamış sunucu sonucu ayrıdır. Geç çıkış veya otomatik yenileme yanıtları farklı oturumun durumuna uygulanmaz. İzole 25 Vitest PASS ve TypeScript PASS. Dış HTTPS tarayıcı oturum kabulü bekliyor.
+
+### 2 Aralık 2026 · Expo oturum saklama ve kabul sırası
+
+- Expo Android/iOS erişim ve yenileme belirteçleri tek SecureStore kaydına taşınır. Eski düz metin belirteçleri güvenli geçişte temizlenir. Yenileme ve çıkış yalnız yakalanan oturumu etkiler. Sunucu kapanışı doğrulanamadığında arayüz bu durumu belirtir. Expo'nun ayrı tarayıcı hedefi sekme belleği kullanır ve yeniden yüklemede giriş ister. Ana Web çerez oturumu normal şekilde geri yüklenir.
+- Expo 11 odaklı Node testi ve Android/iOS/Web Metro JS export PASS. Uzak mobil SHA 67b689c0a663f572bb1e8137ce954ff5ac6b17c3. Web oturum kaynak SHA f1f1ef4db57155d313e44683ced77be1aa8f79c5. Her ikisi codex/source-sync-20261111 dalında doğrulandı. JS export cihaz, imzalı APK, Firebase veya mağaza kabulü sayılmaz.
+- Somut dış kabul sırası: Git geçmişindeki eski çalışma dosyalarının kapsamını ve kimlerin erişebildiğini depo sahibi ile belirle. Ardından yetkili izole HTTPS ortamında Oracle host proxy başlıkları ve log kapsamı, web çerezli giriş/çıkış ve rol bazlı öğrenci belgesi erişimi. Ayrı fiziksel A26 test APK'sı ile oturum geri yükleme/çıkış ve uygun Expo native test derlemesinde SecureStore geçişi doğrulanır. iyzico sandbox kabulü sağlayıcı erişimine bağlı. Canlıya dağıtım, main birleştirmesi, geçmiş yazımı ve kurulu APK değişikliği yapılmadı.

@@ -796,3 +796,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **2 Aralık 2026, Oracle logları ve Kotlin kaynak kontrolü.** Yapılandırılmış istek logunda sentetik sorgu görünmedi. İzole Kotlin derlemesi ve BuildConfig sentetik sır kontrolü geçti. Oracle host proxy, Firebase ve fiziksel cihaz kabulü açık.
 
 - **2 Aralık 2026, Web çıkış ve oturum geri yükleme.** İzole 25 Vitest PASS, TypeScript PASS. Çerezli çıkış yanıtı alınamadığında uyarı ve yeniden deneme, oturum değiştiren gecikmiş yanıt ve başarılı çıkış doğrulandı. Dış HTTPS tarayıcı kabulü ayrı.
+
+- **2 Aralık 2026, Expo güvenli oturum saklama.** 11 Node PASS ve Android/iOS/Web Metro JS export PASS. Native SecureStore cihaz geçişi ve izole HTTPS sunucu çıkışı açık. Ayrı Expo Web derleme hedefinde yeniden yükleme yeniden giriş gerektirir.
