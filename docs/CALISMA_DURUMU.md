@@ -1555,3 +1555,10 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - İzole imzalı sağlayıcı bildirimi inceleme durumuna geçti. Ödeme doğrulanana kadar kurum çalışma alanı kapalı kaldı. Sonuç doğrulanınca erişim açıldı. Bildirimin ve durum isteğinin tekrarında tek fatura ile ilk üyelik bitişi korundu.
 - Geçici SQLite **2 PASS**, geçici PostgreSQL 18 **2 PASS**. Sağlayıcı bellek içi test uygulamasıydı. Tarayıcı sağlayıcı sayfasını yerelde karşıladı ve diğer harici istekleri engelledi. Kart verisi, gerçek ödeme, canlı işlem ve dağıtım yok. Geçici DB ve test sunucuları kaldırıldı.
 - Test kaynağı `0d132ec17b79c91e49422f112f25569d743309c8`, `codex/source-sync-20261111`. Tekrar çalıştırma için izole kabul koşusunda `SCS360_ACCEPTANCE_SAAS_GATEWAY=1` ile `subscription-checkout.spec.ts`. Sıradaki dış kabul, gerçek sağlayıcının ayrı sandbox anahtarı ve onaylı HTTPS callback ortamıyla yapılabilir.
+
+
+### 1 Aralık 2026 — Satış kataloğundaki altı seçeneğin uçtan uca kapsamı
+
+- Geçici PostgreSQL 18, Edge ve izole ödeme sağlayıcısıyla Başlangıç aylık/yıllık (1.990/19.900 TL) ile Kurumsal aylık/yıllık (7.990/79.900 TL) için **4 PASS**. Dört ayrı sentetik kurumun satış seçimi, kurum kaydı, çerez oturumu, doğru tutar ve 1/12 takvim aylık dönem doğrulandı.
+- Sağlayıcı incelemesinde çalışma alanı kapalı kaldı. Onaydan sonra erişim açıldı. Aynı ödeme bildirimi ve durum sorgusu sonraki bir faturayı oluşturmadı, bitişi değiştirmedi. Geçici PostgreSQL ve test sunucuları kaldırıldı. Gerçek tahsilat, saha verisi ve canlı dağıtım yok.
+- Kampüs aylık/yıllık kabulü `283837ec7cecb3051195033789545c5d9bd8c934` kaydında, değişmeyen senaryolar tekrarlanmadı. Test kaynağı `7b3df770905941521b5db3beb9f732b9b25df986`. Sıradaki dış kabul, sağlayıcının onaylı HTTPS callback ortamında ayrı sandbox anahtarıyla doğrulamadır.
