@@ -25,13 +25,13 @@ it("boş katalogda uydurma fiyat ve satın alma düğmesi üretmez", async () =>
   expect(await screen.findByRole("heading", { name: "Paketler hazırlanıyor." })).toBeInTheDocument(); expect(screen.queryByRole("link", { name: "Paketi seç" })).not.toBeInTheDocument();
 });
 
-it("ana sayfada özgün eğitim illüstrasyonunu boyut ve açıklamasıyla sunar", async () => {
+it("ana sayfada temsilî okul fotoğrafını boyut ve açıklamasıyla sunar", async () => {
   render(<MemoryRouter><MarketingPage /></MemoryRouter>);
-  const artwork = screen.getByRole("img", { name: /eğitim kampüsü illüstrasyonu/ });
-  expect(artwork).toHaveAttribute("src", "/images/scs360-education-campus-v1.png");
-  expect(artwork).toHaveAttribute("width", "1536"); expect(artwork).toHaveAttribute("height", "1024");
+  const artwork = screen.getByRole("img", { name: /okul ofisinde bilgisayar/ });
+  expect(artwork).toHaveAttribute("src", "/images/scs360-school-office.webp");
+  expect(artwork).toHaveAttribute("width", "1440"); expect(artwork).toHaveAttribute("height", "960");
   expect(artwork).toHaveAttribute("fetchpriority", "high");
-  expect(screen.getByText("Temsili eğitim kampüsü illüstrasyonu.")).toBeInTheDocument();
+  expect(screen.getByText("Temsili okul ortamı.")).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "SCS360 ürün turu" })).toBeInTheDocument();
   expect(screen.getAllByRole("link", { name: "Hakkımızda" }).every((link) => link.getAttribute("href") === "/hakkimizda")).toBe(true);
   await screen.findByRole("link", { name: "Paketi seç" });
@@ -49,19 +49,34 @@ it("Hakkımızda gerçek ürün amacını anlatır ve ürün turu ile fiyatland�
   await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" }));
 });
 
-it("temsili ürün turu alanları tıklama ve klavyeyle değişir, ek veri erişimi istemez", async () => {
+it("ürün ekran görüntüleri tıklama ve klavyeyle değişir, ek veri erişimi istemez", async () => {
   render(<MemoryRouter><MarketingPage /></MemoryRouter>);
   const tour = screen.getByRole("region", { name: "SCS360 ürün turu" });
-  expect(within(tour).getByText("Temsili arayüz ve örnek içerik.")).toBeInTheDocument();
+  expect(within(tour).getByRole("img", { name: /kurum yönetimi/ })).toBeInTheDocument();
   const finance = within(tour).getByRole("tab", { name: "Finans" });
   fireEvent.click(finance);
   expect(finance).toHaveAttribute("aria-selected", "true");
   expect(within(tour).getByRole("tabpanel")).toHaveTextContent("Borç ve tahsilat takibi");
+  expect(within(tour).getByRole("link", { name: /ekran görüntüsünü tam boy aç/ })).toHaveAttribute("href", "/images/scs360-product-finance.webp");
   fireEvent.keyDown(finance, { key: "ArrowLeft" });
   expect(within(tour).getByRole("tab", { name: "Eğitim" })).toHaveFocus();
-  expect(within(tour).getByRole("tabpanel")).toHaveTextContent("Günlük rapor");
+  expect(within(tour).getByRole("img", { name: /öğretmen portalı/ })).toBeInTheDocument();
   await screen.findByRole("link", { name: "Paketi seç" });
   expect(vi.mocked(api.get).mock.calls.every(([path]) => path === "/public/plans")).toBe(true);
+});
+
+it.each([true, false])("yıllık toplamı ve aylık karşılığı, aynı kapasitede ise tasarrufu gösterir (%s)", async (sameCapacity) => {
+  const monthly = { ...plan, code: "SCS360-BASLANGIC-MONTHLY", price: "1990.00" };
+  const annual = { ...monthly, id: "annual-plan", code: "SCS360-BASLANGIC-ANNUAL", period_months: 12,
+    price: "19900.00", user_limit: sameCapacity ? monthly.user_limit : monthly.user_limit + 1 };
+  vi.mocked(api.get).mockResolvedValue({ data: { data: [monthly, annual] } });
+  render(<MemoryRouter><MarketingPage pricing /></MemoryRouter>);
+  await screen.findByRole("link", { name: "Paketi seç" });
+  fireEvent.click(screen.getByRole("button", { name: "Yıllık" }));
+  expect(screen.getByText(/₺19.900,00/)).toBeInTheDocument();
+  expect(screen.getByText(/Aylık karşılığı ₺1.658,33/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Paketi seç" })).toHaveAttribute("href", "/kayit?paket=annual-plan");
+  expect(Boolean(screen.queryByText(/%16,7 tasarruf/))).toBe(sameCapacity);
 });
 
 it("katalog hatasını yeniden dener ve yıllık gerçek paketi doğru kayıt bağlantısıyla sunar", async () => {

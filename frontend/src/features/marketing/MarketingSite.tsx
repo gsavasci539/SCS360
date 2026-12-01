@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Building2, CalendarDays, Check, CheckCheck, ChevronRight, GraduationCap, HeartPulse, Layers3, LockKeyhole, MessageSquare, ShieldCheck, Users, WalletCards } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Building2, CalendarDays, Check, CheckCheck, ChevronRight, GraduationCap, HeartPulse, Layers3, LockKeyhole, MessageSquare, Users, WalletCards } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Brand } from "../../components/Brand";
@@ -68,17 +68,66 @@ export function PublicLayout({ title, children }: { title: string; children: Rea
   </div>;
 }
 
+const planDescriptions: Record<string, string> = {
+  "SCS360-BASLANGIC": "Tek şubeli okullar ve eğitim merkezleri için.",
+  "SCS360-KAMPUS": "Birden fazla şubesi olan büyüyen kurumlar için.",
+  "SCS360-KURUMSAL": "Şubelerini merkezden yöneten büyük kurumlar için.",
+};
+
+function yearlySavings(plan: DataRecord, plans: DataRecord[]) {
+  const code = String(plan.code ?? "");
+  if (!code.endsWith("-ANNUAL")) return null;
+  const monthly = plans.find((candidate) =>
+    candidate.code === code.replace(/-ANNUAL$/, "-MONTHLY") && Number(candidate.period_months) === 1 &&
+    candidate.currency === plan.currency && Number(candidate.branch_limit) === Number(plan.branch_limit) &&
+    Number(candidate.student_limit) === Number(plan.student_limit) && Number(candidate.user_limit) === Number(plan.user_limit));
+  const monthlyTotal = Number(monthly?.price) * 12;
+  const annualTotal = Number(plan.price);
+  return monthlyTotal > annualTotal && annualTotal >= 0 ? (1 - annualTotal / monthlyTotal) * 100 : null;
+}
+
 export function PublicPricing({ standalone = false }: { standalone?: boolean }) {
-  const { plans, loading, error, retry } = usePublicPlans(); const [months, setMonths] = useState(1); const user = useAuthStore((state) => state.user);
+  const { plans, loading, error, retry } = usePublicPlans();
+  const [months, setMonths] = useState(1);
+  const user = useAuthStore((state) => state.user);
+  const yearly = months === 12;
   const visible = plans.filter((plan) => Number(plan.period_months) === months);
   return <section className={`marketing-section marketing-pricing${standalone ? " marketing-pricing-standalone" : ""}`} id="paketler" aria-label="Üyelik paketleri" aria-busy={loading}>
-    <div className="marketing-section-heading"><span className="marketing-kicker">OKULUNUZLA BÜYÜYEN BİR ALAN</span>{standalone ? <h1>İhtiyacınıza göre bir paket.</h1> : <h2>İhtiyacınıza göre bir paket.</h2>}<p>İhtiyacınız olan şube, öğrenci ve kullanıcı kapasitesini seçin.<br className="marketing-desktop-break" /> Döneminizi, fiyatınızı ve sınırlarınızı baştan görün.</p></div>
-    <div className="marketing-period" aria-label="Paket dönemi"><button type="button" aria-pressed={months === 1} onClick={() => setMonths(1)}>Aylık</button><button type="button" aria-pressed={months === 12} onClick={() => setMonths(12)}>Yıllık</button></div>
-    {loading ? <LoadingState label="Güncel paketler yükleniyor" /> : error ? <ErrorState message={error} retry={retry} /> : !plans.length ? <div className="marketing-empty"><span className="marketing-empty-icon"><Building2 size={27} /></span><h3>Paketler hazırlanıyor.</h3><p>Güncel satış paketleri tanımlandığında fiyatları ve kapasite sınırlarını burada görebileceksiniz.</p><Link to="/login">Mevcut kurum hesabınıza giriş yapın <ArrowUpRight size={16} /></Link></div> : !visible.length ? <div className="marketing-empty"><CalendarDays size={26} /><p>Bu dönem için satışa açık paket bulunmuyor. Diğer dönemdeki paketleri inceleyebilirsiniz.</p><button className="marketing-text-button" onClick={() => setMonths(months === 1 ? 12 : 1)}>Diğer dönemi göster <ArrowRight size={16} /></button></div> : <div className="marketing-plan-grid">{visible.map((plan) => <article className="marketing-plan" key={plan.id}><div className="marketing-plan-heading"><span className="marketing-kicker">{Number(plan.period_months) === 12 ? "YILLIK" : "AYLIK"} ÜYELİK</span><Building2 size={23} /></div><h3>{String(plan.name)}</h3><div className="marketing-price">{packagePrice(plan.price, plan.currency)}<span> / {Number(plan.period_months) === 12 ? "yıl" : "ay"}</span></div><p className="marketing-plan-caption">Kurumunuzun toplam kapasitesi</p>
-      <ul><li><Check size={17} /><strong>{Number(plan.branch_limit).toLocaleString("tr-TR")} şube</strong></li><li><Check size={17} /><strong>{Number(plan.student_limit).toLocaleString("tr-TR")} öğrenci</strong></li><li><Check size={17} /><strong>{Number(plan.user_limit).toLocaleString("tr-TR")} kullanıcı hesabı</strong></li></ul>
-      <Link className="marketing-primary" to={user ? user.is_super_admin ? "/platform" : `/subscription?paket=${plan.id}` : `/kayit?paket=${plan.id}`}>{user ? "Üyeliği yönet" : "Paketi seç"}<ArrowUpRight size={18} /></Link><span className="marketing-plan-access"><ShieldCheck size={15} />Rollere göre kurum erişimi</span>
-    </article>)}</div>}
-    <p className="marketing-price-note"><ShieldCheck size={15} />Gösterilen tutar seçtiğiniz dönemin paket fiyatıdır. Kurum erişimi, üyelik ödemeniz doğrulandığında açılır.</p>
+    <div className="marketing-section-heading">
+      {standalone ? <h1>İhtiyacınıza göre bir paket.</h1> : <h2>İhtiyacınıza göre bir paket.</h2>}
+      <p>Şube, öğrenci ve toplam hesap sınırlarını karşılaştırın. Üyelik dönemini ve ödeyeceğiniz tutarı baştan görün.</p>
+    </div>
+    <div className="marketing-period" role="group" aria-label="Paket dönemi">
+      <button type="button" aria-pressed={!yearly} onClick={() => setMonths(1)}>Aylık</button>
+      <button type="button" aria-pressed={yearly} onClick={() => setMonths(12)}>Yıllık</button>
+    </div>
+    {loading ? <LoadingState label="Güncel paketler yükleniyor" /> : error ? <ErrorState message={error} retry={retry} /> : !plans.length ?
+      <div className="marketing-empty"><span className="marketing-empty-icon"><Building2 size={27} /></span><h3>Paketler hazırlanıyor.</h3><p>Güncel satış paketleri tanımlandığında fiyatları ve kapasite sınırlarını burada görebileceksiniz.</p><Link to="/login">Mevcut kurum hesabınıza giriş yapın <ArrowUpRight size={16} /></Link></div> : !visible.length ?
+        <div className="marketing-empty"><CalendarDays size={26} /><p>Bu dönem için satışa açık paket bulunmuyor. Diğer dönemdeki paketleri inceleyebilirsiniz.</p><button className="marketing-text-button" onClick={() => setMonths(yearly ? 1 : 12)}>Diğer dönemi göster <ArrowRight size={16} /></button></div> :
+        <div className="marketing-plan-grid">{visible.map((plan) => {
+          const description = planDescriptions[String(plan.code ?? "").replace(/-(MONTHLY|ANNUAL)$/, "")];
+          const savings = yearly ? yearlySavings(plan, plans) : null;
+          return <article className="marketing-plan" key={plan.id}>
+            <h3>{String(plan.name)}</h3>
+            {description && <p className="marketing-plan-description">{description}</p>}
+            <div className="marketing-price">{packagePrice(plan.price, plan.currency)}<span> / {yearly ? "yıl" : "ay"}</span></div>
+            {yearly && <p className="marketing-plan-equivalent">
+              Aylık karşılığı {packagePrice(Number(plan.price) / 12, plan.currency)}
+              {savings !== null && <strong> · %{savings.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} tasarruf</strong>}
+            </p>}
+            <ul>
+              <li><Check size={17} aria-hidden="true" /><strong>{Number(plan.branch_limit).toLocaleString("tr-TR")} şube</strong></li>
+              <li><Check size={17} aria-hidden="true" /><strong>{Number(plan.student_limit).toLocaleString("tr-TR")} öğrenci</strong></li>
+              <li><Check size={17} aria-hidden="true" /><strong>{Number(plan.user_limit).toLocaleString("tr-TR")} kullanıcı hesabı</strong></li>
+            </ul>
+            <Link className="marketing-primary" to={user ? user.is_super_admin ? "/platform" : `/subscription?paket=${plan.id}` : `/kayit?paket=${plan.id}`}>{user ? "Üyeliği yönet" : "Paketi seç"}<ArrowUpRight size={18} /></Link>
+          </article>;
+        })}</div>}
+    <p className="marketing-price-note">
+      {yearly ? "Yıllık üyelik, gösterilen toplam tutar üzerinden tek ödeme olarak alınır." : "Aylık üyelikte gösterilen tutar bir aylık döneme aittir."}
+      {yearly && " Tasarruf, aynı kapasitedeki 12 aylık ödemeye göre hesaplanır."}
+    </p>
+    <p className="marketing-price-note marketing-capacity-note">Kullanıcı sınırına kurum sahibi, personel ve oturumu olan veli ile öğrenci hesapları dahildir.</p>
   </section>;
 }
 
@@ -124,7 +173,7 @@ export function MarketingPage({ pricing = false }: { pricing?: boolean }) {
     {!pricing && <>
       <section className="marketing-hero"><div className="marketing-hero-copy"><span className="marketing-hero-badge"><span />OKUL VE KURUM YÖNETİMİ, BİR ARADA</span><h1>Eğitimde <br />bütün resmi <br /><em>görün.</em></h1><p>Okulunuzun her günü, tek bir yerde. Öğrencilerden şubelere, öğretmenlerden velilere; SCS360 ile ekibinizin işini birbirine bağlayın.</p><div className="marketing-hero-actions"><Link className="marketing-primary" to="/fiyatlandirma">Paketleri keşfedin<ArrowUpRight size={18} /></Link><a className="marketing-secondary" href="#urun">Ürün turunu keşfedin<ArrowDownRight size={18} /></a></div><div className="marketing-proof"><span><Check size={15} />Rollere göre erişim</span><span><Check size={15} />Çok şubeli yönetim</span><span><Check size={15} />Mobil uyumlu web</span></div></div><CampusVisual /></section>
       <section className="marketing-connect-strip" aria-label="Ortak çalışma alanları"><div><span className="marketing-kicker">AYNI OKUL GÜNÜ.<br />ORTAK BİR BAKIŞ.</span></div><span><Building2 size={21} />Kurum yönetimi</span><i aria-hidden="true" /><span><GraduationCap size={22} />Öğretmen</span><i aria-hidden="true" /><span><Users size={21} />Veli</span><p>Herkes kendi alanında.<br /><strong>Bilgi aynı sistemde.</strong></p></section>
-      <section className="marketing-section marketing-product-story"><div><span className="marketing-kicker">BİLGİDEN GÜNLÜK AKIŞA</span><h2>Her süreç için<br /><em>doğru çalışma alanı.</em></h2><p>Kurum, eğitim ve finans alanları arasındaki bağlantıyı keşfedin. Temsili turdaki sekmelerle SCS360 yaklaşımını yakından inceleyin.</p><ul><li><Check size={16} />Kurum ve şubeler birlikte.</li><li><Check size={16} />Öğretmen ve veli kendi alanında.</li><li><Check size={16} />Kayıtlar ilgili süreçle bağlantılı.</li></ul><Link className="marketing-secondary" to="/hakkimizda">SCS360'ı tanıyın <ArrowUpRight size={17} /></Link></div><ProductTour /></section>
+      <section className="marketing-section marketing-product-story"><div><h2>SCS360’ı ekranlarıyla keşfedin.</h2><p>Kurum yönetiminin, öğretmen portalının ve finans takibinin uygulamada nasıl göründüğünü inceleyin.</p><Link className="marketing-secondary" to="/hakkimizda">SCS360'ı tanıyın <ArrowUpRight size={17} /></Link></div><ProductTour /></section>
       <Solutions /><TrustAndSetup />
     </>}
     <PublicPricing standalone={pricing} />
