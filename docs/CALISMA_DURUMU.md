@@ -1603,3 +1603,8 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Native çıkış önce cihazdaki oturumu kapatıyor, ardından önceki erişim belirteciyle yalnız o oturumu kısa, yönlendirmesiz istekle sunucuda kapatmayı deniyor. Çevrimdışı çıkış yerelde tamamlanıyor. Sonradan açılan oturum etkilenmiyor.
 - Kotlin ve hedefli Robolectric **14 PASS**. CSV, paket izinleri, hata temizliği, önceki oturuma sabitlenen çıkış ve mevcut native giriş/erişim kontrolleri geçti. Fiziksel cihaz, kurulu APK ve canlı ortam üzerinde işlem yok.
 - Doğrulanan uzak SCS360Mobile SHA `cd358657f781048a2e4c8cf8da8e4e8086a16c35`. API sunucu çıkışı SHA `9b9fedc690c87bb3456c77033598abc18df20730`. Sonraki kabul, ayrı test APK'sı ile fiziksel A26 paylaşımı ve izole HTTPS üzerinde sunucu çıkışı. Ayrı iyzico sandbox anahtarları ve dış HTTPS callback bekleniyor.
+
+### 1 Aralık 2026 — Web gider kaydında tarayıcı veri minimizasyonu
+
+- Sunucu yanıtı doğrulandıktan sonra tarayıcıda yalnız gider işlem kimliği ve onay durumu kalıyor. Eski onaylı kayıtlar yetkili ekranda açılınca aynı biçime dönüştürülüyor. Açıklama, serbest not ve finansal alanlar tarayıcı kaydından çıkarılıyor.
+- Sonucu belirsiz istek aynı kimlik ve içerikle yeniden denenebiliyor. Onaylı kayıt yeniden açıldığında yeni gider isteği gönderilmiyor. İzole Vitest **9 PASS**, TypeScript **PASS**. Testte gerçek gider veya ödeme oluşturulmadı.
