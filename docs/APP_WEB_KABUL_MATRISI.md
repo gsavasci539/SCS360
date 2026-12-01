@@ -800,3 +800,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **2 Aralık 2026, Expo güvenli oturum saklama.** 11 Node PASS ve Android/iOS/Web Metro JS export PASS. Native SecureStore cihaz geçişi ve izole HTTPS sunucu çıkışı açık. Ayrı Expo Web derleme hedefinde yeniden yükleme yeniden giriş gerektirir.
 
 - **2 Aralık 2026, Oracle Redis ön kontrolü.** Yüklü backend imajı ile yeni derleme olmadan etkin ayarlar ve PING denenebilir. İzole Compose kapsamı ve 7 sentetik senaryo PASS. Gerçek Oracle ağı ve erişim kabulü açık.
+
+- **2 Aralık 2026, Oracle özel Redis hazırlığı.** Gerçek Compose yapılandırma çözümlemesi ile 8 izole senaryo PASS. Oracle hizmet hazırlığı ve gerçek kimlik doğrulamalı PING bekliyor.
