@@ -99,7 +99,7 @@ COPY --chown=10001:10001 backend/ /app/
 ENV PYTHONPATH=/opt/scs360deps PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 HOME=/tmp
 USER 10001:10001
 EXPOSE 5006
-CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5006", "--workers", "1"]
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5006", "--workers", "1", "--no-access-log"]
 DOCKERFILE
 POD=(podman --root "$WORK/podman-root" --runroot "$WORK/podman-run")
 "${POD[@]}" build --arch amd64 --os linux --jobs=1 --format docker -f "$WORK/imagectx/Containerfile" -t "$IMAGE" "$WORK/imagectx"
