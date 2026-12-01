@@ -804,3 +804,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **2 Aralık 2026, Oracle özel Redis hazırlığı.** Gerçek Compose yapılandırma çözümlemesi ile 8 izole senaryo PASS. Oracle hizmet hazırlığı ve gerçek kimlik doğrulamalı PING bekliyor.
 
 - **2 Aralık 2026, Oracle Redis ortam dosyası ayrımı.** Paylaşılan .env ile önceki fark yeniden üretildi. Ayrı servis dosyasıyla 9 izole senaryo PASS. Oracle Redis kurulumu ve gerçek PING kabulü açık.
+
+- **2 Aralık 2026, Oracle Redis canlı bağlantı kabulü.** Kullanıcının Cloud Shell çıktısında aday backend'den kimlik doğrulamalı Redis PING başarılı. Yeni backend, veritabanı geçişi ve web yayını için uçtan uca kabul bekliyor.

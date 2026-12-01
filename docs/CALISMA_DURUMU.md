@@ -1677,3 +1677,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Kullanıcının önceki betik koşusu Compose farkı korumasına takıldı. Aynı hata, genel .env dosyasını hem DB hem backend hizmetlerine yükleyen gerçek Docker Compose modeliyle yeniden üretildi. Önceki tek satırlık canlı çıktı, farkın aşamasını veya değişen alanı belirtmiyordu.
 - Yeni betik genel .env ve backend.env dosyalarını değiştirmez. Redis bağlantı adresini yalnız backend ve varsa worker için ayrı 0600 ortam dosyasına koyar. Beklenmeyen fark varsa Compose bölüm ve alan adları yazılır. Değerler ve parolalar yazılmaz. Aynı port yayınlamama, aday backend PING ve geri alma koşulları korunur.
 - Gerçek Compose 2.40.3 model çözümlemesi ile 9 güncel senaryo PASS. Önceki hata ayrıca yeniden üretildi. Çalışma zamanı ve PING sınırı izole taklitle sınandı. Yerel ikinci sürüm Cloud Shell'e yüklenmeyi ve gerçek Oracle PING kabulünü bekliyor.
+
+### 2 Aralık 2026 · Oracle Redis kabulü ve yayın adımı
+
+- Kullanıcının paylaştığı Cloud Shell v2 çıktısı, Oracle üzerinde özel Redis hizmetinin başlatıldığını ve aday backend konteynerinden kimlik doğrulamalı PING'in başarılı olduğunu gösterdi. Ayar yedeği üretildi. Redis kabulü kullanıcı çıktısına göre tamamlandı. Çalışan backend ve web bu adımda değiştirilmedi.
+- Yayına hazırlanan yerel Cloud Shell betiği kaynak SHA dd0e2a7635894a26a938af5392bec517cbb4bde5 ile sabitlendi. SHA GitHub'dan ayrı dizine alınarak kaynak kapsamı, Bash ve gömülü Python sözdizimi doğrulandı. Kaynak dışında yeni test veya uygulama derlemesi başlatılmadı.
+- Sıradaki somut iş, kullanıcının güncel yayın betiğiyle aday imajı oluşturmasını ve yeniden Redis ön kontrolü, DB yedeği, Alembic ve HTTPS kontrollerinin tamamlanmasını doğrulamak. Bu turda canlı dağıtım gerçekleşmedi.
