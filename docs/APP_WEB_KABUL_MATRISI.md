@@ -790,3 +790,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **1 Aralık 2026, Oracle web yayın betiği.** TypeScript/Vite ve dört gerçek WebP derleme kontrolü geçti. Doğrulayıcı, HTML geri dönüşünü ve aynı türde eski görsel içeriğini reddetti. Canlı yeni sürüm doğrulaması yetkili Cloud Shell çalıştırmasını bekliyor.
 
 - **1 Aralık 2026, Oracle ilk vergi numarası anahtarı kurulumu.** Kullanıcının dağıtımı anahtar ön kontrolünde durdu. Hazırlık betiği altı sentetik senaryoda doğrulandı. Canlı anahtar ve yayın kabulü bekliyor.
+
+- **1 Aralık 2026, öğrenci belgeleri ve kaynak kapsamı.** Belge yetkileri için geçici veritabanında 2 PASS. Geniş öğrenci okuma rolü kimlik/sağlık belgelerinin içeriğini veya listesini alamıyor. Güncel kaynak ağacında çalışma dosyası kontrolü ve sentetik engelleme geçti. Dış HTTPS cihaz kabulü ve tarihsel Git kopyalarının değerlendirilmesi açık.

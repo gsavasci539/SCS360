@@ -13,7 +13,7 @@ from app.core.config import get_settings
 from app.application.services.organization_preferences import student_document_limits
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.core.exceptions import NotFoundException, ValidationException
+from app.core.exceptions import ForbiddenException, NotFoundException, ValidationException
 from app.core.permissions import PermissionChecker
 from app.core.rate_limit import limiter
 from app.core.responses import success_response
@@ -167,6 +167,36 @@ async def _get_receipt_for_tenant(db: AsyncSession, tenant: TenantContext, recei
     return await BaseRepository(db, tenant).get_by_id(receipt_id, Receipt)
 
 
+_STUDENT_FILE_READ_PERMISSIONS = {
+    FileCategory.PHOTO: ("students.read",),
+    FileCategory.IDENTITY: ("students.write",),
+    FileCategory.HEALTH_REPORT: ("health.read",),
+    FileCategory.REGISTRATION_CONTRACT: ("students.write",),
+    FileCategory.PAYMENT_CONTRACT: ("students.write", "finance.read"),
+    # Legacy unclassified attachments can contain copies of sensitive documents.
+    FileCategory.OTHER: ("students.write",),
+}
+
+
+def _readable_student_file_categories(tenant: TenantContext) -> tuple[FileCategory, ...]:
+    return tuple(category for category, permissions in _STUDENT_FILE_READ_PERMISSIONS.items()
+        if any(tenant.has_permission(permission) for permission in permissions))
+
+
+def _writable_student_file_categories(tenant: TenantContext) -> tuple[FileCategory, ...]:
+    # The route already requires students.write for all document mutations.
+    return tuple(category for category in _STUDENT_FILE_READ_PERMISSIONS
+        if category != FileCategory.HEALTH_REPORT or tenant.has_permission("health.write"))
+
+
+def _student_file_query(student_id: UUID, categories: tuple[FileCategory, ...]):
+    return select(StudentFile).where(
+        StudentFile.student_id == student_id,
+        StudentFile.deleted_at.is_(None),
+        StudentFile.category.in_(categories),
+    )
+
+
 @router.get("/api/students/{student_id}/files")
 async def list_student_files(
     student_id: UUID,
@@ -176,11 +206,7 @@ async def list_student_files(
     repo = BaseRepository(db, tenant)
     await repo.get_by_id(student_id, Student)
     result = await db.execute(
-        select(StudentFile)
-        .where(
-            StudentFile.student_id == student_id,
-            StudentFile.deleted_at.is_(None),
-        )
+        _student_file_query(student_id, _readable_student_file_categories(tenant))
         .order_by(StudentFile.created_at.desc())
     )
     files = result.scalars().all()
@@ -211,6 +237,8 @@ async def upload_student_file(
 ):
     repo = BaseRepository(db, tenant)
     student = await repo.get_by_id(student_id, Student)
+    if category not in _writable_student_file_categories(tenant):
+        raise ForbiddenException("Bu belge kategorisini yükleme yetkiniz yok")
     maximum, extensions = await student_document_limits(db, student.organization_id)
     name, content = await read_upload(file, set(extensions), max_size_mb=maximum)
 
@@ -245,11 +273,7 @@ async def delete_student_file(
     repo = BaseRepository(db, tenant)
     await repo.get_by_id(student_id, Student)
     result = await db.execute(
-        select(StudentFile).where(
-            StudentFile.id == file_id,
-            StudentFile.student_id == student_id,
-            StudentFile.deleted_at.is_(None),
-        )
+        _student_file_query(student_id, _writable_student_file_categories(tenant)).where(StudentFile.id == file_id)
     )
     student_file = result.scalar_one_or_none()
     if not student_file:
@@ -268,11 +292,7 @@ async def download_student_file(
     repo = BaseRepository(db, tenant)
     await repo.get_by_id(student_id, Student)
     result = await db.execute(
-        select(StudentFile).where(
-            StudentFile.id == file_id,
-            StudentFile.student_id == student_id,
-            StudentFile.deleted_at.is_(None),
-        )
+        _student_file_query(student_id, _readable_student_file_categories(tenant)).where(StudentFile.id == file_id)
     )
     student_file = result.scalar_one_or_none()
     if not student_file:
