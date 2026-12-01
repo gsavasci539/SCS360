@@ -755,3 +755,6 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 
 - **1 Aralık 2026, fiziksel A26:** SM-A266B Android 17/API 37 üzerinde ayrı APK ve dış HTTPS ile native giriş, oturumun yeniden açılışta geri gelmesi ve yerel çıkış 3 PASS. Mobil kaynak `02b2a1f31adbafd930813f97faeb122584c77971`. Test paketi kaldırıldı. Kurulu APK ve canlı ortam korundu.
+
+
+- **1 Aralık 2026, satış sitesi ve katalog:** Gerçek ekran görüntüleri, etkin aylık/yıllık paketler ve kayıt seçimi izole Chromium’da üç boyutta doğrulandı. Katalog SQLite 2 PASS, PostgreSQL 2 PASS. Altı yeni paket yerel geliştirme veritabanında etkin. Kaynak `1e75587ea9dbc43bc6df9012202c38f0af77c9d7`. Canlı yayın açık.
