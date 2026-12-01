@@ -752,3 +752,6 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 
 - **1 Aralık 2026, canlı HTTPS ve A26:** scs360.com.tr dış TLS 1.3 ve standart güven zinciri ile HEAD 200. Fiziksel A26 ADB bağlantısı ve APK oturum kabulü bekliyor. Canlı dağıtım ve kurulu APK değişikliği yok.
+
+
+- **1 Aralık 2026, fiziksel A26:** SM-A266B Android 17/API 37 üzerinde ayrı APK ve dış HTTPS ile native giriş, oturumun yeniden açılışta geri gelmesi ve yerel çıkış 3 PASS. Mobil kaynak `02b2a1f31adbafd930813f97faeb122584c77971`. Test paketi kaldırıldı. Kurulu APK ve canlı ortam korundu.

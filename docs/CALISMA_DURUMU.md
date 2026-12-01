@@ -1532,3 +1532,10 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 - `scs360.com.tr` için yalnızca 443 üzerinden TLS bağlantısı ve bir `HEAD /` isteği yapıldı. İstemci sunucu adını ve varsayılan güven zincirini doğruladı. TLS 1.3, Let's Encrypt ve HTTP 200 görüldü. Sertifika bitişi 6 Şubat 2027 08.48 UTC. Canlı uygulama ve oturumlar kullanılmadı.
 - `02b2a1f31adbafd930813f97faeb122584c77971` kaynağından önceki izole testte üretilen ayrı paket kimlikli, ARM64 destekli test APK'sı doğrulandı. ADB'de fiziksel A26 görünmedi. Telefon bağlanıp USB hata ayıklama yetkisi verildiğinde geçici sentetik ortamı aç, Samsung A26 ve ayrı paket kimliğini doğrula, native giriş, çalışma alanı, yeniden açılış ve yerel çıkış testlerini yap. Ayrı emülatör kabulü `49bf94279046b65674e7038812a87a4160ba4766` kaydında.
+
+
+### 1 Aralık 2026 — Fiziksel Samsung A26 oturum kabulü
+
+- USB üzerinden fiziksel Galaxy A26 SM-A266B, Android 17/API 37 doğrulandı. SCS360Mobile `02b2a1f31adbafd930813f97faeb122584c77971` kaynağından üretilen, ayrı paket kimlikli ve doğrulanmış ARM64 test APK'sı yalnız kullanıcı 0'a kuruldu. Standart Android TLS doğrulamasıyla geçici, erişim anahtarlı dış HTTPS test ortamı kullanıldı. Üretim alan adına bağlantı kurulmadı.
+- Otomatik test girdisi Samsung klavyesine uyarlanıp gönderimden önce sentetik alanlar doğrulandı. Native giriş ve öğretmen çalışma alanı, uygulama süreci durdurulup yeniden açıldığında oturumun geri yüklenmesi ve yerel çıkıştan sonra yeniden açılışta giriş ekranının gösterilmesi 3 PASS. Başarılı Android girişi geçici SQLite üzerinde sayımla doğrulandı.
+- Yalnız test paketi ve cihazdaki test ayarları temizlendi. Geçici tünel, API, proxy ve veritabanı kapatılıp test erişim bilgileri kaldırıldı. Kurulu SCS360 APK'sı, cihaz genel ayarları ve canlı ortam değişmedi. Canlı HTTPS gözlemi `bde953e3aab33531c812814082bc4b358e36a457` kaydında. Canlı dağıtım ve kalıcı ingress kabulü ayrı.
