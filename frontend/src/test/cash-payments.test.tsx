@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PaymentFormPage, PaymentsPage } from "../features/finance/FinancePages";
+import { cashAttemptKey, readCashAttempt } from "../features/finance/cashAttempt";
 import { api } from "../lib/api";
 import type { AuthUser } from "../types/api";
 
@@ -41,18 +42,27 @@ async function fillPayment() {
   fireEvent.change(screen.getByRole("combobox", { name: /Ödeme yöntemi/ }), { target: { value: "CASH" } });
 }
 
-it("sonucu bilinmeyen tahsilat tekrarında aynı istek kimliğini korur", async () => {
+it("bekleyen tahsilatı aynı içerikle tekrarlar ve onaydan sonra notu siler", async () => {
   vi.mocked(api.post).mockRejectedValueOnce(new Error("timeout"));
   render(<MemoryRouter><PaymentFormPage /></MemoryRouter>); await fillPayment();
+  const note = "Test tahsilat notu";
+  const storageKey = cashAttemptKey(account, null);
+  fireEvent.change(screen.getByRole("textbox", { name: "Açıklama" }), { target: { value: note } });
   const submit = screen.getByRole("button", { name: /Tahsilatı tamamla/ });
   fireEvent.click(submit); await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(submit).toBeEnabled()); fireEvent.click(submit);
+  await waitFor(() => expect(submit).toBeEnabled());
+  expect(readCashAttempt(storageKey).attempt?.request.notes).toBe(note);
+  fireEvent.click(submit);
   await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
   const firstBody = vi.mocked(api.post).mock.calls[0][1] as Record<string, unknown>;
   const retryBody = vi.mocked(api.post).mock.calls[1][1] as Record<string, unknown>;
   expect(firstBody.request_id).toEqual(expect.stringMatching(/^[0-9a-f-]{36}$/i));
-  expect(retryBody.request_id).toBe(firstBody.request_id);
-  expect(mocks.navigate).toHaveBeenCalledWith("/finance/receipts/receipt");
+  expect(retryBody).toEqual({ ...firstBody, notes: note });
+  await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith("/finance/receipts/receipt"));
+  expect(readCashAttempt(storageKey).attempt).toMatchObject({
+    request: { request_id: firstBody.request_id, notes: null },
+    receipt: { receipt_id: "receipt" },
+  });
 });
 
 it("yalnız tahsilat yetkisiyle minimal borç seçer ve yasak makbuz sayfasına yönlenmez", async () => {

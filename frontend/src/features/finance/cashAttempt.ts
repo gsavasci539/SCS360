@@ -68,6 +68,6 @@ export function clearCashAttempt(key: string | null): void {
 export function completeCashAttempt(key: string | null, original: CashAttempt, receipt: CashReceipt): void {
   const current = readCashAttempt(key);
   if (!current.error && current.attempt?.request.request_id === original.request.request_id) {
-    writeCashAttempt(key, { ...original, receipt });
+    writeCashAttempt(key, { ...original, request: { ...original.request, notes: null }, receipt });
   }
 }

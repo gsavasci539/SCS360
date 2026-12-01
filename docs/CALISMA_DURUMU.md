@@ -1568,3 +1568,8 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - SaaS geçidi, hazırlık denetimiyle aynı yapılandırma kurallarını uyguluyor. Sandbox staging ve üretim yapılandırmalarında, geçersiz sağlayıcı ve dönüş adresleri de çalışma anında reddediliyor. Yeni ödemeler kapalıyken geçerli yapılandırmayla bekleyen ödemenin sonucu alınabiliyor.
 - Geçici SQLite ve izole sağlayıcıyla ödeme hazırlığı ve üyelik ödeme regresyonları **34 PASS**. PostgreSQL parametreli **15** senaryo bu koşuda atlandı.
 - iyzico SaaS sandbox anahtarları ve izole dış HTTPS callback yapılandırması bekleniyor. Sağlandığında ayrı test kurumlarında 1 ve 12 takvim ayı, onay sonrası erişim ve aynı bildirimin tekrarıyla süre/fatura değişmemesi doğrulanacak. Canlı ödeme ve dağıtım yapılmadı.
+
+### 1 Aralık 2026 — Web tahsilat notu
+
+- Web tahsilatında sunucu makbuz döndürdüğünde serbest metin notu tarayıcı oturum kaydından çıkarılıyor. Sonuç belirsizken aynı istek kimliği ve içerikle tekrar korunuyor. Önceden tamamlanmış kayıtlar için toplu temizlik yapılmadı.
+- İzole web birim koşusunda **11 PASS**. Bağlantı kesintisinde aynı istek, onayda notun tarayıcıdan silinmesi ve makbuzun okunması doğrulandı. Sonraki dış kabul, ayrı iyzico sandbox kimliğiyle aylık/yıllık SaaS tahsilatıdır.
