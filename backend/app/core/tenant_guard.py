@@ -105,7 +105,7 @@ def criteria(model, tenant, student_ids):
             model.id.in_(select(direct_teaching.c.teacher_id).where(direct_teaching.c.student_id.in_(student_query))),
             model.id.in_(select(parents.c.user_id).join(student_parents, student_parents.c.parent_id == parents.c.id)
                 .where(student_parents.c.student_id.in_(student_query), parents.c.organization_id == tenant.organization_id))))
-    if table.name == "parents" and (tenant.branch_ids or student_ids is not None):
+    if table.name == "parents" and (tenant.branch_ids or student_ids is not None or not tenant.has_institution_wide_branch_access):
         links = Base.metadata.tables["student_parents"]
         filters.append(or_(model.user_id == tenant.user_id,
             model.id.in_(select(links.c.parent_id).where(links.c.student_id.in_(student_query)))))

@@ -25,10 +25,17 @@ describe("yerel tarih biçimleme", () => {
 
 describe("CSV dışa aktarma", () => {
   it("gizli kimlik alanlarını çıkarır ve formül enjeksiyonunu etkisizleştirir", () => {
-    const csv = createCsv([{ id: "1", student_id: "2", student_name: "=2+2", amount: 100 }]);
-    expect(csv).toContain("Öğrenci");
-    expect(csv).toContain("'=2+2");
-    expect(csv).not.toContain("student_id");
+    const csv = createCsv([
+      { id: "1", student_id: "2", student_name: "=2+2", amount: 100 },
+      { id: "3", student_id: "4", student_name: "  ＝2+2", amount: -10 },
+      { id: "5", student_id: "6", student_name: "\tAd, \"Soyad\"", amount: 0 },
+    ]);
+    expect(csv).toBe([
+      '"Öğrenci","Tutar"',
+      "\"'=2+2\",\"100\"",
+      "\"'  ＝2+2\",\"-10\"",
+      "\"'\tAd, \"\"Soyad\"\"\",\"0\"",
+    ].join("\r\n"));
   });
 });
 

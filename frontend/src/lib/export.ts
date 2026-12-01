@@ -13,7 +13,7 @@ const headerLabels: Record<string, string> = {
 
 function csvCell(value: unknown): string {
   let text = value === null || value === undefined ? "" : String(value);
-  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  if (typeof value === "string" && /^\s*[\t\r\n=+\-@＝＋－＠]/.test(text)) text = `'${text}`;
   return `"${text.replaceAll('"', '""')}"`;
 }
 

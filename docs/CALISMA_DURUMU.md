@@ -1573,3 +1573,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 - Web tahsilatında sunucu makbuz döndürdüğünde serbest metin notu tarayıcı oturum kaydından çıkarılıyor. Sonuç belirsizken aynı istek kimliği ve içerikle tekrar korunuyor. Önceden tamamlanmış kayıtlar için toplu temizlik yapılmadı.
 - İzole web birim koşusunda **11 PASS**. Bağlantı kesintisinde aynı istek, onayda notun tarayıcıdan silinmesi ve makbuzun okunması doğrulandı. Sonraki dış kabul, ayrı iyzico sandbox kimliğiyle aylık/yıllık SaaS tahsilatıdır.
+
+### 1 Aralık 2026 — Veli iletişim kapsamı ve web raporları
+
+- Veli listeleme, arama ve detay erişiminde şube kapsamı zorunlu. Şube ataması ve kurum geneli yetkisi bulunmayan personel kapsam dışındaki kayıtları göremiyor. Kurum sahibi, şubeli personel, atanmış öğretmen ve velinin kendi kaydı için mevcut kapsamlar korundu.
+- Web ve API CSV dışa aktarımlarında formül olarak yorumlanabilecek metin alanları korunuyor. XLSX metin hücreleri açıkça metin türüyle yazılıyor, sayısal hücreler sayısal kalıyor.
+- Geçici SQLite ve PostgreSQL 18 ile **3 API testi geçti**. Web Vitest **5 test geçti**. Geçici PostgreSQL kapatıldı. Sıradaki iş yönetici parola/deaktivasyon işlemlerinde eski oturum ve kurtarma yetkisini sonlandırmak.
