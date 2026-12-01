@@ -135,6 +135,8 @@ def main():
         os.environ["CHATBOT_LLM_PROVIDER"] = "mock"
         os.environ["SEED_DEMO_DATA"] = "false"
         os.environ["NOTIFICATION_DELIVERY_ENABLED"] = "false"
+        os.environ["IYZICO_PAYMENT_ENABLED"] = "false"
+        os.environ["SAAS_PAYMENT_ENABLED"] = "false"
         os.environ["PRIVATE_UPLOAD_DIR"] = str(Path(folder) / "private_uploads")
         subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, check=True, env=os.environ)
         asyncio.run(seed())
@@ -149,7 +151,9 @@ def main():
             return {"ok": True}
         if os.getenv("SCS360_ACCEPTANCE_SAAS_GATEWAY") == "1":
             from acceptance_saas_gateway import install
+            from install_sales_catalog import install_configured_catalog
             install(app)
+            asyncio.run(install_configured_catalog())
         if os.getenv("SCS360_ACCEPTANCE_SCHOOL_GATEWAY") == "1":
             from acceptance_school_gateway import install as install_school_gateway
             asyncio.run(install_school_gateway())
