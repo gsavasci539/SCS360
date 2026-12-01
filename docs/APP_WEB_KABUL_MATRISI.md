@@ -749,3 +749,6 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 
 - **1 Aralık 2026, native Android dış oturum:** Android 16/API 36 ayrı test APK'sında güvenilir dış HTTPS giriş, öğretmen çalışma alanı, yeniden açılışta oturum ve yerel çıkış geçti. Aynı geçici ortamda Web ve mobil Bearer API de geçti. Mobil kaynak `02b2a1f31adbafd930813f97faeb122584c77971`. Fiziksel cihaz ve canlı yayın kabulü açık.
+
+
+- **1 Aralık 2026, canlı HTTPS ve A26:** scs360.com.tr dış TLS 1.3 ve standart güven zinciri ile HEAD 200. Fiziksel A26 ADB bağlantısı ve APK oturum kabulü bekliyor. Canlı dağıtım ve kurulu APK değişikliği yok.
