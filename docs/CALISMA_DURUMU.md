@@ -1671,3 +1671,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Geçici aday ayarların etkin Compose modeli eski modelle karşılaştırılır. Çalışan backend durdurulmadan, yüklü aday imaj ile kimlik doğrulamalı Redis PING başarıyla tamamlanınca Compose ve .env kalıcılaştırılır. Ayar yedeği korunur. Hata durumunda yalnız bu işlemin oluşturduğu Redis ve ağ temizlenir. DB, nginx, web dosyaları ve çalışan backend değiştirilmez.
 - Bash ve gömülü Python sözdizimi ile 8 izole senaryo geçti. Docker Compose CLI gerçek yapılandırma modellerini çözdü. Konteyner yaşam döngüsü ve PING sınırı izole taklitle test edildi. Oracle'da çalıştırma ve gerçek Redis PING kabulü bekliyor. Kullanıcının hedef bilgilerini taşıyan yerel teslim kopyası ve çalışma çıktısı Git kapsamına alınmadı.
 - Sıradaki somut iş, kullanıcı Oracle Redis hazırlığını çalıştırdıktan sonra PING sonucunu doğrulamak. Redis çalışmadan tam dağıtım yeniden denenmez.
+
+### 2 Aralık 2026 · Oracle Redis ortam dosyasını ayırma
+
+- Kullanıcının önceki betik koşusu Compose farkı korumasına takıldı. Aynı hata, genel .env dosyasını hem DB hem backend hizmetlerine yükleyen gerçek Docker Compose modeliyle yeniden üretildi. Önceki tek satırlık canlı çıktı, farkın aşamasını veya değişen alanı belirtmiyordu.
+- Yeni betik genel .env ve backend.env dosyalarını değiştirmez. Redis bağlantı adresini yalnız backend ve varsa worker için ayrı 0600 ortam dosyasına koyar. Beklenmeyen fark varsa Compose bölüm ve alan adları yazılır. Değerler ve parolalar yazılmaz. Aynı port yayınlamama, aday backend PING ve geri alma koşulları korunur.
+- Gerçek Compose 2.40.3 model çözümlemesi ile 9 güncel senaryo PASS. Önceki hata ayrıca yeniden üretildi. Çalışma zamanı ve PING sınırı izole taklitle sınandı. Yerel ikinci sürüm Cloud Shell'e yüklenmeyi ve gerçek Oracle PING kabulünü bekliyor.
