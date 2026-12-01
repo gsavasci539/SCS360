@@ -299,16 +299,18 @@ class AuthService:
             "user": await self.get_me(user),
         }
 
-    async def logout(self, refresh_token: str, user_id: UUID) -> None:
+    async def logout(self, refresh_token: str | None, user_id: UUID, *, access_family_id: UUID | None = None) -> None:
         try:
             await self._lock_account(user_id)
         except UnauthorizedException:
             return
-        family_id = await self.db.scalar(
-            select(RefreshToken.family_id).where(
-                RefreshToken.token_hash == hash_token(refresh_token), RefreshToken.user_id == user_id,
+        family_id = access_family_id
+        if refresh_token is not None:
+            family_id = await self.db.scalar(
+                select(RefreshToken.family_id).where(
+                    RefreshToken.token_hash == hash_token(refresh_token), RefreshToken.user_id == user_id,
+                )
             )
-        )
         if family_id is not None:
             await self.db.execute(
                 update(RefreshToken)

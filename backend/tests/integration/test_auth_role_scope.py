@@ -121,6 +121,32 @@ async def test_logout_revokes_only_its_session_family_and_legacy_tokens_keep_exp
     assert (await native.get("/api/auth/me", headers=legacy)).status_code == 200
 
 
+async def test_native_bodyless_logout_revokes_only_the_authenticated_session(materials_client):
+    client, sessions, data = materials_client
+    actor = data["teacher"]
+    credentials = {"email": "native-logout@example.com", "password": "Native-Logout-Test-2026!"}
+    async with sessions() as db:
+        teacher = await db.get(User, actor.id)
+        teacher.email = credentials["email"]
+        teacher.password_hash = hash_password(credentials["password"])
+        await db.commit()
+
+    first = await client.post("/api/auth/login", json=credentials)
+    second = await client.post("/api/auth/login", json=credentials)
+    assert first.status_code == second.status_code == 200
+    session = first.json()["data"]
+    original_auth = {"Authorization": f"Bearer {session['access_token']}"}
+    separate_auth = {"Authorization": f"Bearer {second.json()['data']['access_token']}"}
+    assert (await client.post("/api/auth/logout", headers=original_auth)).status_code == 200
+    assert (await client.get("/api/auth/me", headers=original_auth)).status_code == 401
+    assert (await client.post("/api/auth/refresh", json={"refresh_token": session["refresh_token"]})).status_code == 401
+    assert (await client.get("/api/auth/me", headers=separate_auth)).status_code == 200
+
+    legacy_auth = {"Authorization": f"Bearer {create_access_token(actor.id)}"}
+    assert (await client.post("/api/auth/logout", headers=legacy_auth)).status_code == 401
+    assert (await client.get("/api/auth/me", headers=separate_auth)).status_code == 200
+
+
 async def test_login_refresh_and_me_ignore_deleted_roles_and_foreign_branch_links(materials_client):
     client, sessions, data = materials_client
     async with sessions() as db:

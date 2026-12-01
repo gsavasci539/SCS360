@@ -105,12 +105,16 @@ async def refresh(body: RefreshRequest, request: Request, db: AsyncSession = Dep
 
 @router.post("/logout")
 async def logout(
-    body: RefreshRequest,
+    request: Request,
+    body: RefreshRequest | None = None,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
+    family_id = getattr(request.state, "auth_session_family_id", None)
+    if body is None and family_id is None:
+        raise UnauthorizedException("Bu oturumun sunucuda kapatılması için yenileme bilgisi gerekli")
     service = AuthService(db)
-    await service.logout(body.refresh_token, user.id)
+    await service.logout(body.refresh_token if body is not None else None, user.id, access_family_id=family_id)
     return success_response(message="Çıkış yapıldı")
 
 

@@ -772,3 +772,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **1 Aralık 2026, veli kapsamı ve rapor dışa aktarımı.** Web çerezi ve native bearer ile yetkili veli erişimi ve şube sınırları korundu. CSV/XLSX metin ve sayısal alanları test edildi. Geçici SQLite/PostgreSQL 18 **3 PASS**, web Vitest **5 PASS**. Canlı kabulü açık.
 
 - **1 Aralık 2026, hesap ve oturum güvenliği.** Kurum sahibi hesabı için yetki sınırı, parola/kurtarma iptali ve web/native oturum ailesi denetlendi. Geçici SQLite/PostgreSQL 18 **18 PASS**, indeks geçişi dahil. Önceden verilmiş eski JWT'ler imzalı süreleri dolana kadar geçerli. Gerçek canlı kabulü açık.
+
+- **1 Aralık 2026, Android sunucu çıkışı API.** Yeni bearer oturumuna bağlı gövdesiz çıkış ayrı oturumları etkilemeden çalıştı. Eski istemci sözleşmesi ve web çıkışı da geçti. Geçici SQLite/PostgreSQL 18 **4 PASS**. Native istemci doğrulaması ayrı.

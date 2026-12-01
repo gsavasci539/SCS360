@@ -72,6 +72,7 @@ async def get_current_user(
         )
         if active_session is None:
             raise UnauthorizedException("Oturum sona erdi")
+        request.state.auth_session_family_id = family_id
     from app.core.platform_workspace import select_workspace
     workspace_user = await select_workspace(request, db, user)
     if workspace_user is not None:

@@ -1585,3 +1585,8 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Alt yetkili kurum yöneticisi kurum sahibinin e-posta, parola, durum veya şube kapsamını değiştiremiyor ve hesabı silemiyor. İzinli sıradan kullanıcı düzenlemeleri, meşru kurum sahibi ve platform işlemleri korundu.
 - Yönetici parola veya hesap durumu değişiklikleri geçerli yenileme ve kurtarma kayıtlarını aynı işlemde iptal ediyor. E-posta değişikliği eski kurtarma bağlantısını geçersiz kılıyor. Yeni web ve native erişim JWT'leri sunucudaki oturuma bağlı. Çıkışta yalnız hedef oturum kapanıyor. Daha önce üretilmiş oturuma bağlı olmayan JWT'ler, eski imzalı süreleri dolana kadar geçerli.
 - Geçici SQLite ve PostgreSQL 18 ile son kaynakta **18 PASS**. Çerez ve bearer ile giriş/yenileme/çıkış, yetkili ve reddedilen kullanıcı işlemleri, indeks 042 ileri/geri geçişi ve verilerin korunması testi geçti. Gerçek kullanıcı, e-posta, ödeme veya canlı kullanımı yok.
+
+### 1 Aralık 2026 — Android sunucu çıkışı için API
+
+- Native `POST /api/auth/logout` geçerli oturuma bağlı bearer belirteciyle gövdesiz çağrıyı destekliyor. Yalnız doğrulanmış oturum ailesini kapatıyor. Eski istemcilerin yenileme belirteci ile çıkış sözleşmesi korunuyor.
+- Geçici SQLite ve PostgreSQL 18 ile **4 PASS**. Mobil çıkışın diğer cihazı etkilemediği, hedef erişim ve yenilemenin geçersizleştiği, eski istek biçimi ve web çerezli çıkış doğrulandı. Sıradaki iş değişen native istemciyi cihazdan ayrı hedefli testte doğrulamak.
