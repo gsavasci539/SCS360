@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { AppShell } from "../components/AppShell";
 import { ToastProvider } from "../components/Toast";
+import { api } from "../lib/api";
 import { useAuthStore } from "../stores/auth";
 import type { AuthUser } from "../types/api";
 
@@ -13,7 +14,27 @@ function open(slugs: string[], permissions: string[], root = false) {
   render(<MemoryRouter><ToastProvider><AppShell /></ToastProvider></MemoryRouter>);
   return within(screen.getByRole("navigation", { name: "Ana menü" }));
 }
-afterEach(() => { cleanup(); useAuthStore.getState().clearSession(); });
+afterEach(() => { cleanup(); useAuthStore.getState().clearSession(); vi.restoreAllMocks(); });
+
+it("çerezli çıkış doğrulanamazsa başarı göstermez ve yeniden denemeye izin verir", async () => {
+  useAuthStore.getState().setCookieSession(base, "csrf-test");
+  const request = vi.spyOn(api, "post").mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ data: { success: true } });
+  open([], []);
+  fireEvent.click(screen.getByRole("button", { name: "Kullanıcı menüsü" }));
+  const logout = screen.getByRole("menuitem", { name: "Çıkış yap" });
+  fireEvent.click(logout);
+  expect(await screen.findByText("Sunucuda oturum kapatılamadı")).toBeInTheDocument();
+  expect(screen.queryByText("Oturum kapatıldı")).not.toBeInTheDocument();
+  expect(useAuthStore.getState().authenticated).toBe(true);
+  expect(logout).toBeEnabled();
+
+  fireEvent.click(logout);
+  expect(await screen.findByText("Oturum kapatıldı")).toBeInTheDocument();
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenLastCalledWith("/auth/web/logout", undefined, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  expect(useAuthStore.getState().authenticated).toBe(false);
+});
 
 it("veli ve öğretmen birlikte her iki yetkili çalışma alanını görür", () => {
   const nav = open(["parent", "teacher"], ["parent.view_children", "classes.read", "teacher.view_classes"]);

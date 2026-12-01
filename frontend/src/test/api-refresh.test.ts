@@ -1,6 +1,6 @@
 import axios, { AxiosError, type AxiosAdapter, type AxiosResponse } from "axios";
 import { afterEach, expect, it, vi } from "vitest";
-import { api } from "../lib/api";
+import { api, closeCurrentSession, restoreWebSession } from "../lib/api";
 import { useAuthStore, hasPermission } from "../stores/auth";
 import type { AuthUser } from "../types/api";
 import { usePlatformWorkspace } from "../stores/platformWorkspace";
@@ -8,6 +8,56 @@ import { usePlatformWorkspace } from "../stores/platformWorkspace";
 const user: AuthUser = { id: "user", first_name: "Test", last_name: "User", email: "test@example.com", is_super_admin: false,
   organization_id: "org", roles: [{ id: "role", name: "Kantin", slug: "canteen_staff" }], permissions: ["canteen.read", "canteen.write"], branch_ids: ["branch"] };
 afterEach(() => { useAuthStore.getState().clearSession(); vi.restoreAllMocks(); });
+
+it.each([true, false])("geç web oturumu yükleme sonucu yeni hesabı değiştirmez (%s)", async (successful) => {
+  vi.spyOn(axios, "get").mockResolvedValueOnce({ data: { data: { csrf_token: "csrf-old" } } });
+  let complete!: () => void;
+  const refresh = vi.spyOn(axios, "post").mockImplementation(() => new Promise((resolve, reject) => {
+    complete = () => successful ? resolve({ data: { data: { user, csrf_token: "csrf-old" } } }) : reject(new Error("expired"));
+  }));
+  const restoring = restoreWebSession();
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  const next = { ...user, id: "next-user" };
+  useAuthStore.getState().setCookieSession(next, "csrf-next");
+  expect(refresh.mock.calls[0][2]?.signal?.aborted).toBe(true);
+  complete();
+
+  await restoring;
+  expect(useAuthStore.getState().user?.id).toBe(next.id);
+  expect(useAuthStore.getState().csrfToken).toBe("csrf-next");
+});
+
+it("web açılışında mevcut çerez oturumu tekrar kullanılabilir", async () => {
+  useAuthStore.getState().setHydrated(false);
+  vi.spyOn(axios, "get").mockResolvedValueOnce({ data: { data: { csrf_token: "csrf-old" } } });
+  const reply = { data: { data: { user, csrf_token: "csrf-next" } } };
+  vi.spyOn(axios, "post").mockResolvedValueOnce(reply);
+  await restoreWebSession();
+  expect(useAuthStore.getState()).toMatchObject({ hydrated: true, authenticated: true, csrfToken: "csrf-next" });
+});
+
+it("eski çıkış yanıtı yeni hesabın oturumuna dokunmaz", async () => {
+  useAuthStore.getState().setCookieSession(user, "csrf-test");
+  let complete!: (response: unknown) => void;
+  const request = vi.spyOn(api, "post").mockImplementation(() => new Promise((resolve) => { complete = resolve; }));
+  const closing = closeCurrentSession();
+  const next = { ...user, id: "next-user" };
+  useAuthStore.getState().setCookieSession(next, "csrf-next");
+  expect(request.mock.calls[0][2]?.signal?.aborted).toBe(true);
+  complete({ data: { success: true } });
+
+  await expect(closing).resolves.toBe("superseded");
+  expect(useAuthStore.getState().user?.id).toBe(next.id);
+});
+
+it("bearer çıkışı yenileme bilgisiyle sunucuyu denetler ve çevrimdışıyken belleği temizler", async () => {
+  useAuthStore.getState().setSession({ access_token: "token", refresh_token: "refresh", token_type: "bearer", user });
+  const request = vi.spyOn(api, "post").mockRejectedValueOnce(new Error("offline"));
+  await expect(closeCurrentSession()).resolves.toBe("local-only");
+  expect(request).toHaveBeenCalledWith("/auth/logout", { refresh_token: "refresh" }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  expect(useAuthStore.getState().accessToken).toBeNull();
+  expect(useAuthStore.getState().refreshToken).toBeNull();
+});
 
 it("eşzamanlı 401 yanıtında bir kez yeniler ve kaldırılan yetkiyi arayüzden çıkarır", async () => {
   useAuthStore.getState().setSession({ access_token: "old", refresh_token: "refresh-old", token_type: "bearer", user }, true);

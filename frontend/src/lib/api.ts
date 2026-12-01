@@ -116,25 +116,59 @@ export function apiMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Beklenmeyen bir hata oluştu.";
 }
 
+export async function closeCurrentSession() {
+  const { authMode, refreshToken, sessionVersion } = useAuthStore.getState();
+  if (!authMode) return "signed-out";
+
+  const controller = new AbortController();
+  const unsubscribe = useAuthStore.subscribe((state) => {
+    if (state.sessionVersion !== sessionVersion) controller.abort();
+  });
+  const config = { signal: controller.signal, _scsSession: sessionVersion };
+  let confirmed = false;
+  try {
+    const response = await api.post<ApiResponse<unknown>>(
+      authMode === "cookie" ? "/auth/web/logout" : "/auth/logout",
+      authMode === "bearer" && refreshToken ? { refresh_token: refreshToken } : undefined,
+      config,
+    );
+    confirmed = response.data?.success === true;
+  } catch {
+    // A network failure leaves a browser session cookie eligible for restoration.
+  } finally {
+    unsubscribe();
+  }
+
+  const current = useAuthStore.getState();
+  if (current.sessionVersion !== sessionVersion) return "superseded";
+  if (!confirmed && authMode === "cookie") return "unconfirmed";
+  current.clearSession();
+  return confirmed ? "confirmed" : "local-only";
+}
+
 let restoringWebSession: Promise<void> | null = null;
 
 export function restoreWebSession() {
   if (restoringWebSession) return restoringWebSession;
+  const { sessionVersion } = useAuthStore.getState();
+  const isCurrent = () => useAuthStore.getState().sessionVersion === sessionVersion;
+  const controller = new AbortController();
+  const unsubscribe = useAuthStore.subscribe(() => { if (!isCurrent()) controller.abort(); });
+  const config = { timeout: 20000, withCredentials: true, signal: controller.signal };
   restoringWebSession = (async () => {
-    const state = useAuthStore.getState();
     try {
-      const csrfResponse = await axios.get<ApiResponse<{ csrf_token: string }>>(`${API_BASE_URL}/auth/web/csrf`, {
-        timeout: 20000, withCredentials: true,
-      });
+      const csrfResponse = await axios.get<ApiResponse<{ csrf_token: string }>>(`${API_BASE_URL}/auth/web/csrf`, config);
+      if (!isCurrent()) return;
       const csrfToken = csrfResponse.data.data.csrf_token;
       const response = await axios.post<ApiResponse<WebSessionPayload>>(`${API_BASE_URL}/auth/web/refresh`, {}, {
-        timeout: 20000, withCredentials: true, headers: { "X-CSRF-Token": csrfToken },
+        ...config, headers: { "X-CSRF-Token": csrfToken },
       });
-      state.setCookieSession(response.data.data.user, response.data.data.csrf_token);
+      if (isCurrent()) useAuthStore.getState().setCookieSession(response.data.data.user, response.data.data.csrf_token);
     } catch {
-      state.clearSession();
+      if (isCurrent()) useAuthStore.getState().clearSession();
     } finally {
-      useAuthStore.getState().setHydrated(true);
+      unsubscribe();
+      restoringWebSession = null;
     }
   })();
   return restoringWebSession;

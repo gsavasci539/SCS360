@@ -2,8 +2,8 @@ import { Bell, Building2, ChevronDown, ChevronRight, KeyRound, LogOut, Menu, Pan
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { navigation } from "../config/navigation";
-import { api } from "../lib/api";
 import { initials } from "../lib/format";
+import { useLogout } from "../lib/useLogout";
 import { useAuthStore } from "../stores/auth";
 import { useToast } from "./Toast";
 import { Chatbot } from "./Chatbot";
@@ -20,11 +20,10 @@ export function AppShell() {
   const profileRef = useRef<HTMLDivElement>(null);
   const user = useAuthStore((state) => state.user);
   const can = useAuthStore((state) => state.can);
-  const authenticated = useAuthStore((state) => state.authenticated);
-  const clearSession = useAuthStore((state) => state.clearSession);
   const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { logout, loggingOut } = useLogout();
   const closeAccountDialog = useCallback(() => setAccountDialog(null), []);
   const workspace = usePlatformWorkspace((state) => state.workspace);
   const activeWorkspace = user?.is_super_admin && workspace?.operatorId === user.id ? workspace : null;
@@ -77,11 +76,6 @@ export function AppShell() {
     document.addEventListener("keydown", close);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
   }, [profileOpen]);
-
-  async function logout() {
-    try { if (authenticated) await api.post("/auth/web/logout"); } catch { /* local logout must still work */ }
-    clearSession(); showToast("Oturum kapatıldı", "Güvenli biçimde çıkış yaptınız."); navigate("/login", { replace: true });
-  }
 
   const sectionIcons: Record<string, LucideIcon> = {
     "Yönetim": ShieldCheck,
@@ -154,7 +148,7 @@ export function AppShell() {
             <button role="menuitem" className="btn btn-ghost" style={{ width: "100%", justifyContent: "flex-start" }} onClick={() => { setProfileOpen(false); setAccountDialog("profile"); }}><UserRound size={15} />Profil bilgileri</button>
             <button role="menuitem" className="btn btn-ghost" style={{ width: "100%", justifyContent: "flex-start" }} onClick={() => { setProfileOpen(false); setAccountDialog("password"); }}><KeyRound size={15} />Şifre değiştir</button>
             {!platformView && can("settings.read") && <button role="menuitem" className="btn btn-ghost" style={{ width: "100%", justifyContent: "flex-start" }} onClick={() => { setProfileOpen(false); navigate("/settings"); }}><PanelLeftClose size={15} />Kurum ayarları</button>}
-            <button role="menuitem" className="btn btn-ghost" style={{ width: "100%", justifyContent: "flex-start", color: "#a84141" }} onClick={logout}><LogOut size={15} />Çıkış yap</button>
+            <button role="menuitem" className="btn btn-ghost" style={{ width: "100%", justifyContent: "flex-start", color: "#a84141" }} onClick={logout} disabled={loggingOut}><LogOut size={15} />Çıkış yap</button>
           </div>}
         </div></div>
       </header>

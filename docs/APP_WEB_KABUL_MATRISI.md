@@ -792,3 +792,7 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **1 Aralık 2026, Oracle ilk vergi numarası anahtarı kurulumu.** Kullanıcının dağıtımı anahtar ön kontrolünde durdu. Hazırlık betiği altı sentetik senaryoda doğrulandı. Canlı anahtar ve yayın kabulü bekliyor.
 
 - **1 Aralık 2026, öğrenci belgeleri ve kaynak kapsamı.** Belge yetkileri için geçici veritabanında 2 PASS. Geniş öğrenci okuma rolü kimlik/sağlık belgelerinin içeriğini veya listesini alamıyor. Güncel kaynak ağacında çalışma dosyası kontrolü ve sentetik engelleme geçti. Dış HTTPS cihaz kabulü ve tarihsel Git kopyalarının değerlendirilmesi açık.
+
+- **2 Aralık 2026, Oracle logları ve Kotlin kaynak kontrolü.** Yapılandırılmış istek logunda sentetik sorgu görünmedi. İzole Kotlin derlemesi ve BuildConfig sentetik sır kontrolü geçti. Oracle host proxy, Firebase ve fiziksel cihaz kabulü açık.
+
+- **2 Aralık 2026, Web çıkış ve oturum geri yükleme.** İzole 25 Vitest PASS, TypeScript PASS. Çerezli çıkış yanıtı alınamadığında uyarı ve yeniden deneme, oturum değiştiren gecikmiş yanıt ve başarılı çıkış doğrulandı. Dış HTTPS tarayıcı kabulü ayrı.

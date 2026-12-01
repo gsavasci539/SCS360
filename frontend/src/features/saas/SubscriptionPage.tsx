@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Brand } from "../../components/Brand";
 import { Badge, ErrorState, LoadingState } from "../../components/ui";
 import { useToast } from "../../components/Toast";
@@ -7,6 +7,7 @@ import { api, apiMessage } from "../../lib/api";
 import { getHomePath } from "../../lib/home";
 import { isOrganizationAccess, packagePrice } from "../../lib/subscription";
 import { newRequestId } from "../../lib/requestId";
+import { useLogout } from "../../lib/useLogout";
 import { useAuthStore } from "../../stores/auth";
 import type { DataRecord, OrganizationAccess } from "../../types/api";
 import { SubscriptionCheckout } from "./SubscriptionCheckout";
@@ -23,8 +24,9 @@ export function SubscriptionPage() {
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [revision, setRevision] = useState(0), [page, setPage] = useState(1);
   const [busy, setBusy] = useState(false), [planId, setPlanId] = useState(() => query.get("paket") || ""), [requestId, setRequestId] = useState(() => newRequestId());
   const [checkoutId, setCheckoutId] = useState<string | null>(null);
-  const user = useAuthStore((state) => state.user), authenticated = useAuthStore((state) => state.authenticated);
-  const { showToast } = useToast(); const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
+  const { showToast } = useToast();
+  const { logout, loggingOut } = useLogout();
   useEffect(() => {
     const controller = new AbortController(); setLoading(true);
     (async () => {
@@ -48,9 +50,6 @@ export function SubscriptionPage() {
     return () => controller.abort();
   }, [revision, page]);
   const refresh = () => setRevision((value) => value + 1);
-  async function logout() {
-    try { if (authenticated) await api.post("/auth/web/logout"); } catch { /* Local logout remains available offline. */ } finally { useAuthStore.getState().clearSession(); navigate("/login", { replace: true }); }
-  }
   async function requestInvoice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy || !planId) return; setBusy(true);
     try {
@@ -95,7 +94,7 @@ export function SubscriptionPage() {
   const suspended = info && ["SUSPENDED", "UNASSIGNED", "REVIEW_REQUIRED", "NOT_STARTED"].includes(info.access.status);
   const checkoutInvoice = invoices.find((row) => row.id === checkoutId);
   return <main className="saas-workspace" style={{ maxWidth: 1040, margin: "32px auto", padding: "0 16px 50px" }}>
-    <Brand subtitle="Kurumsal üyelik" /><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 24 }}><h1>Üyelik ve Ödeme</h1><button className="btn btn-secondary" onClick={refresh} disabled={busy || loading}>Üyelik durumunu yenile</button><button className="btn btn-secondary" onClick={logout} disabled={busy}>Oturumu kapat</button></div>
+    <Brand subtitle="Kurumsal üyelik" /><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 24 }}><h1>Üyelik ve Ödeme</h1><button className="btn btn-secondary" onClick={refresh} disabled={busy || loading}>Üyelik durumunu yenile</button><button className="btn btn-secondary" onClick={logout} disabled={busy || loggingOut}>Oturumu kapat</button></div>
     {error && <ErrorState message={error} retry={refresh} />}{loading && !info && <LoadingState label="Üyelik bilgileri yükleniyor" />}
     {info && <>
       <section className="card card-pad" aria-label="Üyelik durumu"><h2>{labels[info.access.status] || info.access.status}</h2>
