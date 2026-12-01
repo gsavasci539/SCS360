@@ -1608,3 +1608,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 - Sunucu yanıtı doğrulandıktan sonra tarayıcıda yalnız gider işlem kimliği ve onay durumu kalıyor. Eski onaylı kayıtlar yetkili ekranda açılınca aynı biçime dönüştürülüyor. Açıklama, serbest not ve finansal alanlar tarayıcı kaydından çıkarılıyor.
 - Sonucu belirsiz istek aynı kimlik ve içerikle yeniden denenebiliyor. Onaylı kayıt yeniden açıldığında yeni gider isteği gönderilmiyor. İzole Vitest **9 PASS**, TypeScript **PASS**. Testte gerçek gider veya ödeme oluşturulmadı.
+
+### 1 Aralık 2026 — Yoklama CSV gizliliği ve HTTPS oturum doğrulaması
+
+- Android'in genel yoklama CSV'sinden sıcaklık, veli adı ve telefonu ile serbest not çıkarıldı. Öğrenci, sınıf, tarih, durum ve giriş saati korunuyor. APK kurulmadan izole Kotlin derlemesi ve gerçek CSV yazıcısı **1 PASS**. Uzak SCS360Mobile SHA `2b949b0145b30f3886c0b7c138f93561c4e920a8`.
+- API dalı `1eb76302f8f815fc2e839084603ee174f32d84bc` kaynak arşivi, geçici SQLite, kapalı sağlayıcılar ve güvenilen geçici sertifikalı Nginx ile **yerel HTTPS PASS**. Gövdesiz native çıkış hedef erişim/yenileme belirteçlerini iptal etti. Ayrı native oturum ve web çerezli giriş, yenileme ve çıkış başarılı. Test süreçleri, verisi ve sertifika kaldırıldı.
+- Geçici dış tünelde bağlantı kurulamadı. ADB bağlı A26 göstermedi. Sıradaki kabul, bağlı A26'da yeni izole test APK'sıyla gerçek paylaşım ve yetkili dış test HTTPS'sinde sunucu çıkışı. Öğrenci ekranının CSV düğmesi yoklama akışını çağırıyor. Genel öğrenci listesi yardımcısının fiziksel testi ayrı. İyzico SaaS sandbox anahtarları ve izole HTTPS callback bekleniyor. Canlı ortam, kurulu APK ve gerçek ödeme kullanılmadı.

@@ -780,3 +780,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **1 Aralık 2026, Android çıkış ve veri gizliliği.** Room yedek kapsamı, sağlık alanları çıkarılmış CSV, FileProvider sınırı, pano davranışı ve hedef oturum çıkışı doğrulandı. Kotlin/Robolectric **14 PASS**. SCS360Mobile `cd358657f781048a2e4c8cf8da8e4e8086a16c35`. Fiziksel cihazda başarıyla paylaşma, cihaz aktarımı ve izole dış HTTPS sunucu çıkışı ayrı kabul gerektiriyor.
 
 - **1 Aralık 2026, web gider saklama.** Onaylanan işlem tarayıcıda yalnız kimlik ve onay durumuyla saklanıyor. Belirsiz sonuçta tekil tekrar sözleşmesi korundu. Vitest **9 PASS**, TypeScript **PASS**.
+
+- **1 Aralık 2026, Android yoklama CSV ve oturum.** Hassas alanların CSV'den çıkarılması için Kotlin **1 PASS**, mobil SHA `2b949b0145b30f3886c0b7c138f93561c4e920a8`. Geçici yerel HTTPS'de native hedef oturum iptali ve web çerezli giriş/yenileme/çıkış geçti. Dış HTTPS tüneli bağlantı hatası verdi. Fiziksel A26, dış HTTPS ve iyzico sandbox kabulü açık.
