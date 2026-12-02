@@ -16,7 +16,7 @@ from app.core.exceptions import ValidationException
 from app.core.middleware import SecurityHeadersMiddleware
 from app.core.web_session import ACCESS_COOKIE
 from app.application.schemas.organization import OrganizationResponse
-from app.routers.files_receipts import _validate_upload
+from app.infrastructure.storage import uploads
 
 TEST_ORG_TAX_KEY = "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="
 
@@ -360,19 +360,50 @@ def test_public_nginx_rejects_unknown_host_headers():
     assert "server_name scs360.com.tr scs.bytebridge.com.tr;" in config
 
 
-def test_upload_rejects_extension_content_mismatch():
+async def test_upload_rejects_extension_content_mismatch():
     upload = UploadFile(file=BytesIO(b"not a pdf"), filename="record.pdf")
 
     with pytest.raises(ValidationException, match="içeriği"):
-        _validate_upload(upload, b"not a pdf")
+        await uploads.read_upload(upload)
 
 
-def test_upload_accepts_minimal_docx_structure():
+@pytest.mark.parametrize(("extension", "document"), [
+    ("docx", "word/document.xml"),
+    ("pptx", "ppt/presentation.xml"),
+])
+async def test_upload_accepts_office_structure(extension, document):
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types />")
+        archive.writestr(document, "<document />")
+    content = buffer.getvalue()
+    name = f"record.{extension}"
+    upload = UploadFile(file=BytesIO(content), filename=name)
+
+    assert await uploads.read_upload(upload, {extension}) == (name, content)
+
+
+@pytest.mark.parametrize("limit", ["MAX_OFFICE_ARCHIVE_MEMBERS", "MAX_OFFICE_EXPANDED_BYTES"])
+async def test_upload_enforces_office_archive_budget(monkeypatch, limit):
     buffer = BytesIO()
     with ZipFile(buffer, "w") as archive:
         archive.writestr("[Content_Types].xml", "<Types />")
         archive.writestr("word/document.xml", "<document />")
-    content = buffer.getvalue()
-    upload = UploadFile(file=BytesIO(content), filename="record.docx")
+    upload = UploadFile(file=BytesIO(buffer.getvalue()), filename="record.docx")
+    monkeypatch.setattr(uploads, limit, 1)
 
-    _validate_upload(upload, content)
+    with pytest.raises(ValidationException, match="Office arşivi işleme sınırını aşıyor"):
+        await uploads.read_upload(upload)
+
+
+async def test_upload_rejects_duplicate_office_members():
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types />")
+        archive.writestr("word/document.xml", "<document />")
+        with pytest.warns(UserWarning, match="Duplicate name"):
+            archive.writestr("word/document.xml", "<document />")
+    upload = UploadFile(file=BytesIO(buffer.getvalue()), filename="record.docx")
+
+    with pytest.raises(ValidationException, match="Geçersiz Office belgesi"):
+        await uploads.read_upload(upload)

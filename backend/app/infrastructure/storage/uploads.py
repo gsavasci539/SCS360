@@ -8,6 +8,10 @@ from app.core.config import get_settings
 from app.core.exceptions import ValidationException
 
 
+MAX_OFFICE_ARCHIVE_MEMBERS = 4096
+MAX_OFFICE_EXPANDED_BYTES = 128 * 1024 * 1024
+
+
 def upload_name(file: UploadFile) -> str:
     name = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
     if not name or len(name) > 255 or any(ord(char) < 32 for char in name):
@@ -39,10 +43,14 @@ async def read_upload(
     if ext in {"docx", "pptx"}:
         try:
             with ZipFile(BytesIO(content)) as archive:
-                names = set(archive.namelist())
-        except BadZipFile as exc:
-            raise ValidationException("Geçersiz Office belgesi") from exc
+                members = archive.infolist()
+        except (BadZipFile, OSError, ValueError):
+            raise ValidationException("Geçersiz Office belgesi") from None
+        if (len(members) > MAX_OFFICE_ARCHIVE_MEMBERS
+                or sum(item.file_size for item in members) > MAX_OFFICE_EXPANDED_BYTES):
+            raise ValidationException("Office arşivi işleme sınırını aşıyor")
+        names = {item.filename for item in members}
         document = "word/document.xml" if ext == "docx" else "ppt/presentation.xml"
-        if "[Content_Types].xml" not in names or document not in names:
+        if len(names) != len(members) or "[Content_Types].xml" not in names or document not in names:
             raise ValidationException("Geçersiz Office belgesi")
     return name, content

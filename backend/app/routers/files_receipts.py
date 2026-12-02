@@ -1,8 +1,6 @@
 from html import escape
 from base64 import b64encode
-from io import BytesIO
 from uuid import UUID
-from zipfile import BadZipFile, ZipFile
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
@@ -40,30 +38,6 @@ from app.infrastructure.storage.uploads import read_upload
 
 router = APIRouter(tags=["Files & Receipts"])
 settings = get_settings()
-
-
-def _validate_upload(file: UploadFile, content: bytes) -> None:
-    if len(content) > settings.max_upload_size_bytes:
-        raise ValidationException(f"Dosya boyutu {settings.MAX_UPLOAD_SIZE_MB}MB limitini aşıyor")
-    ext = (file.filename or "").rsplit(".", 1)[-1].lower() if file.filename else ""
-    if ext not in settings.allowed_file_types_list:
-        raise ValidationException(f"İzin verilmeyen dosya türü: {ext}")
-    signatures = {
-        "pdf": (b"%PDF-",),
-        "jpg": (b"\xff\xd8\xff",),
-        "jpeg": (b"\xff\xd8\xff",),
-        "png": (b"\x89PNG\r\n\x1a\n",),
-    }
-    if ext in signatures and not content.startswith(signatures[ext]):
-        raise ValidationException("Dosya içeriği uzantısıyla eşleşmiyor")
-    if ext == "docx":
-        try:
-            with ZipFile(BytesIO(content)) as archive:
-                names = set(archive.namelist())
-        except BadZipFile as exc:
-            raise ValidationException("Geçersiz DOCX dosyası") from exc
-        if "[Content_Types].xml" not in names or "word/document.xml" not in names:
-            raise ValidationException("Geçersiz DOCX dosyası")
 
 
 async def _build_receipt_context(db: AsyncSession, receipt: Receipt, *, include_parent: bool = True) -> dict:

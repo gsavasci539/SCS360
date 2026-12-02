@@ -810,3 +810,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **2 Aralık 2026, API hedefi ve ortam güvenliği.** 14 Vitest, TypeScript, 12 Node ve 21 geçici DB pytest PASS. Yapılandırılmış API dışına istemci istekleri reddedilir. PostgreSQL ve Redis ayar kapıları devrede. Çalışan canlı servis ve ayrı fiziksel cihaz kabulü açık.
 
 - **2 Aralık 2026, Git geçmişi ve bağlantı ayarı.** İki uzak SCS360 dalı temiz geçmişte. Yeni GitHub klonu 839 hedef yol olmadan doğrulandı. GitHub eski nesne önbelleği için destek adımı açık. PostgreSQL ve Redis ayarları ile redaksiyon için 27 geçici DB pytest PASS. Canlı ve fiziksel cihaz kabulü kapsam dışında.
+
+- **2 Aralık 2026, Office yükleme doğrulaması.** Kullanılan Office yükleme yolunda arşiv boyutu, giriş sayısı, tekrar eden giriş ve kabul edilen DOCX/PPTX için odaklı testler geçti. Birim ve SQLite 11 PASS, izole PostgreSQL 5 PASS. Canlı saha ve cihaz işlemi yapılmadı.
