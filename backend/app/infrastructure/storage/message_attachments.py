@@ -1,17 +1,16 @@
 """Private message files addressed by the persisted message ID and content hash."""
 import asyncio
-import os
 import re
 from dataclasses import dataclass
 from hashlib import sha256
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import UploadFile
 from fastapi.responses import FileResponse
 
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundException
-from app.infrastructure.storage.local_storage import LocalFileStorage
+from app.infrastructure.storage.local_storage import LocalFileStorage, write_private_file
 from app.infrastructure.storage.uploads import read_upload
 
 
@@ -48,13 +47,4 @@ async def save_message_attachment(message_id: UUID, upload: MessageUpload) -> No
     target = attachment_path(message_id, upload.digest)
     assert target is not None
 
-    def persist():
-        target.parent.mkdir(parents=True, exist_ok=True)
-        temporary = target.with_name(f"{uuid4().hex}.tmp")
-        try:
-            temporary.write_bytes(upload.content)
-            os.replace(temporary, target)
-        finally:
-            temporary.unlink(missing_ok=True)
-
-    await asyncio.to_thread(persist)
+    await asyncio.to_thread(write_private_file, target, upload.content)

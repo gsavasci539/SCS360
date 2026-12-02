@@ -1,3 +1,4 @@
+import asyncio
 import re
 import uuid
 from pathlib import Path
@@ -5,6 +6,7 @@ from pathlib import Path
 from fastapi import HTTPException, UploadFile
 
 from app.core.config import get_settings
+from app.infrastructure.storage.local_storage import write_private_file
 from app.infrastructure.storage.uploads import read_upload
 
 
@@ -18,7 +20,7 @@ class FileService:
         self.allowed_file_types = self.settings.allowed_file_types_list
         
         # Create upload directory if it doesn't exist
-        self.upload_dir.mkdir(parents=True, exist_ok=True)
+        self.upload_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     
     async def upload_file(
         self,
@@ -53,16 +55,12 @@ class FileService:
         # Keep untrusted names out of paths and use only a random stored name.
         unique_filename = f"{uuid.uuid4()}{Path(filename).suffix.lower()}"
         
-        # Create subfolder
         subfolder_path = self.upload_dir / subfolder
         if not subfolder_path.resolve().is_relative_to(self.upload_dir.resolve()):
             raise HTTPException(status_code=400, detail="Geçersiz dosya klasörü")
-        subfolder_path.mkdir(parents=True, exist_ok=True)
         
-        # Save file
         file_path = subfolder_path / unique_filename
-        with open(file_path, "wb") as f:
-            f.write(file_content)
+        await asyncio.to_thread(write_private_file, file_path, file_content)
         
         # Generate file URL
         file_url = f"/api/files/{subfolder}/{unique_filename}"

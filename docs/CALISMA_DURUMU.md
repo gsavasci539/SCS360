@@ -1703,3 +1703,10 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Ortak read_upload yolu, DOCX ve PPTX arşivlerini saklamadan önce 4096 giriş ve 128 MiB bildirilen açılmış boyutla sınırlar. Tekrar eden arşiv girişleri ve geçersiz Office biçimi reddedilir. Önceki kullanılmayan makbuz yükleme doğrulayıcısı kaldırıldı. Testler doğrudan kullanılan yükleme doğrulayıcısını ve normal API yollarını sınar.
 - 11 birim ve SQLite senaryosu geçti. İlk koşuda atlanan aynı beş PostgreSQL varyantı ayrı geçici PostgreSQL 18 kümesinde geçti, küme durduruldu. Öğrenci belgesi yetkileri ve materyal yükleme akışları doğrulandı. Canlı DB, sağlayıcı ve kurulu APK kullanılmadı.
 - Kullanıcı GitHub Support gönderimini onayladı. Erişilebilir Windows oturumu en son GitHub iki faktör doğrulaması gösterdi. Talep henüz gönderilmedi ve numara oluşmadı. Sıradaki adım kullanıcının tarayıcı doğrulamasını tamamlaması, onaylı taslağın gönderilmesi ve portalda talep numarasının doğrulanması.
+
+### 2 Aralık 2026 · Özel dosya saklama güvenliği
+
+- Yeni öğrenci belgeleri, mesaj ekleri, ödev ekleri, materyaller ve genel dosya yüklemeleri POSIX'te yalnız sahibinin erişebildiği dosyalar olarak oluşturulur. Tamamlanan yazma aynı dosya sistemi içinde atomik olarak hedefe taşınır. Mevcut depolama adresleri ve uygulama yetkileri korunur.
+- Ödev ekleri, mevcut kayıt yetkisi ve boyut kontrollerinden sonra ortak içerik doğrulamasından geçer. Geçersiz PDF reddedildiğinde önceki ek korunur.
+- İlk izole koşuda 22 kontrol geçti. İlk koşuda 403 döndüren iki mesaj eki varyantında, önceki kaynakta da eksik şube ataması doğrulandı. Yalnız test verisine mevcut yetki modeline uygun şube atamaları eklendi. Son izole koşuda mesaj eki, genel dosya servisi ve şube kontrolleri dahil 15 kontrol geçti. Geçici PostgreSQL kümesi durduruldu.
+- Sıradaki yerel güvenlik kontrolü Nginx ve konteyner şablonlarında özel yükleme dizinlerinin statik servis veya başka bir servis hesabına açılıp açılmadığının incelenmesi. Mevcut dosyaların üretim izinleri ve şifreli yedek kabulü ayrı doğrulama bekliyor. Canlıya ve kurulu APK'ya erişilmedi.

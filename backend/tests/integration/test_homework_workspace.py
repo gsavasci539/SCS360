@@ -39,6 +39,9 @@ async def test_homework_scope_and_request_identity_are_preserved_through_grading
         data={"student_id": child, "submission_text": "İzole teslim"},
         files={"file": ("izole.pdf", attachment, "application/pdf")})
     assert uploaded.status_code == 200 and uploaded.json()["data"]["id"] == identifier, uploaded.text
+    mismatched = await client.post(f"/api/homework/{request_id}/submit-file", headers=auth, params=branch,
+        data={"student_id": child}, files={"file": ("izole.pdf", b"plain text", "application/pdf")})
+    assert mismatched.status_code == 422, mismatched.text
     download_path = f"/api/homework/submissions/{identifier}/attachment"
     assert (await client.get(download_path, headers=auth, params=wrong)).status_code == 404
     downloaded = await client.get(download_path, headers=auth, params=branch)

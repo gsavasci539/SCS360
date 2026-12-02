@@ -10,7 +10,7 @@ from test_parent_homework_outbox import portal_db  # noqa: F401
 
 from app.core.config import get_settings
 from app.core.security import create_access_token
-from app.infrastructure.models.models import Branch, ChatMessage, Permission, Role, User, UserRole
+from app.infrastructure.models.models import Branch, ChatMessage, Permission, Role, User, UserBranch, UserRole
 
 
 def auth(user):
@@ -31,7 +31,11 @@ async def test_private_attachment_is_verified_once_and_shared_only_with_scoped_p
         other_branch = Branch(name="Sibling", organization_id=organization.id)
         db.add_all([read_role, other_user, other_branch])
         await db.flush()
-        db.add(UserRole(user_id=other_user.id, role_id=read_role.id))
+        db.add_all([
+            UserRole(user_id=other_user.id, role_id=read_role.id),
+            UserBranch(user_id=teacher.id, branch_id=branch.id),
+            UserBranch(user_id=parent.id, branch_id=branch.id),
+        ])
         await db.commit()
 
     base = "/api/messages"

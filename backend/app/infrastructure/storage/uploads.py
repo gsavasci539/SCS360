@@ -36,6 +36,11 @@ async def read_upload(
         raise ValidationException(f"Dosya boyutu {maximum}MB limitini aşıyor")
     if not content:
         raise ValidationException("Boş dosya yüklenemez")
+    validate_upload_content(ext, content)
+    return name, content
+
+
+def validate_upload_content(ext: str, content: bytes) -> None:
     signatures = {"pdf": b"%PDF-", "jpg": b"\xff\xd8\xff", "jpeg": b"\xff\xd8\xff",
         "png": b"\x89PNG\r\n\x1a\n"}
     if ext in signatures and not content.startswith(signatures[ext]):
@@ -53,4 +58,3 @@ async def read_upload(
         document = "word/document.xml" if ext == "docx" else "ppt/presentation.xml"
         if len(names) != len(members) or "[Content_Types].xml" not in names or document not in names:
             raise ValidationException("Geçersiz Office belgesi")
-    return name, content

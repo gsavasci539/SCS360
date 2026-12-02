@@ -1,10 +1,9 @@
 """Private material storage and parent visibility rules, including legacy files."""
 import asyncio
 import mimetypes
-import os
 from datetime import date
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi.responses import FileResponse
 from sqlalchemy import and_, or_, select, update, func
@@ -14,6 +13,7 @@ from app.core.config import get_settings
 from app.core.exceptions import NotFoundException
 from app.domain.entities.materials import CourseMaterial
 from app.infrastructure.models.models import ClassRoom, User
+from app.infrastructure.storage.local_storage import write_private_file
 
 
 def download_url(material_id) -> str:
@@ -39,16 +39,7 @@ def private_path(material_id) -> Path:
 
 
 async def save_content(material_id, content):
-    def save():
-        target = private_path(material_id)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        temporary = target.with_name(uuid4().hex + ".tmp")
-        try:
-            temporary.write_bytes(content)
-            os.replace(temporary, target)
-        finally:
-            temporary.unlink(missing_ok=True)
-    await asyncio.to_thread(save)
+    await asyncio.to_thread(write_private_file, private_path(material_id), content)
 
 
 async def file_response(db, material):

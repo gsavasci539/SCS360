@@ -6,9 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pathlib import Path
-from uuid import uuid4
 import asyncio
-import os
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +20,8 @@ from app.core.responses import paginate, success_response
 from app.core.student_access import accessible_student_ids, require_student_access
 from app.core.tenant import TenantContext
 from app.infrastructure.models.models import ClassRoom, Homework, HomeworkSubmission, Student
+from app.infrastructure.storage.local_storage import write_private_file
+from app.infrastructure.storage.uploads import validate_upload_content
 
 router = APIRouter(prefix="/api/homework", tags=["Homework"])
 
@@ -215,7 +215,8 @@ async def submit_homework_file(homework_id: UUID, student_id: UUID = Form(...),
     if len(submission_text) > 10000:
         raise ValidationException("Teslim metni en fazla 10000 karakter olmalı")
     filename = Path((file.filename or "").replace("\\", "/")).name
-    if not filename or len(filename) > 255 or Path(filename).suffix.lstrip(".").lower() not in settings.allowed_file_types_list:
+    extension = Path(filename).suffix.lstrip(".").lower()
+    if not filename or len(filename) > 255 or extension not in settings.allowed_file_types_list:
         raise ValidationException("İzin verilen bir dosya türü seçin")
     content = await file.read(settings.max_upload_size_bytes + 1)
     if not content:
@@ -223,16 +224,8 @@ async def submit_homework_file(homework_id: UUID, student_id: UUID = Form(...),
     if len(content) > settings.max_upload_size_bytes:
         raise HTTPException(status_code=413, detail="Dosya boyutu izin verilen sınırı aşıyor")
     record = await submission_record(db, tenant, homework_id, student_id, branch_id)
-    target = attachment_path(record.id)
-    temporary = target.with_name(f"{target.name}.{uuid4().hex}.tmp")
-    def persist():
-        target.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            temporary.write_bytes(content)
-            os.replace(temporary, target)
-        finally:
-            temporary.unlink(missing_ok=True)
-    await asyncio.to_thread(persist)
+    validate_upload_content(extension, content)
+    await asyncio.to_thread(write_private_file, attachment_path(record.id), content)
     record.submission_text = submission_text.strip() or None
     record.attachment_file_name = filename
     record.attachment_file_size_mb = len(content) / (1024 * 1024)
