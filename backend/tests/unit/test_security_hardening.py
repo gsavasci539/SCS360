@@ -141,6 +141,9 @@ def test_production_redis_requires_certificate_and_hostname_verification(tls_opt
 @pytest.mark.parametrize("database_url", [
     "sqlite+aiosqlite:///:memory:",
     "postgresql+asyncpg://postgres:postgres@db/school_management",
+    "postgresql+asyncpg://postgres:%70ostgres@db/school_management",
+    "postgresql+asyncpg://fixture:fixture-only@db/school_management?user=postgres&password=postgres",
+    "postgresql+asyncpg://fixture:synthetic-config-password@db:not-a-port/school_management",
 ])
 def test_production_rejects_development_database(database_url):
     with pytest.raises(ValidationError, match="DATABASE_URL") as error:
@@ -155,6 +158,28 @@ def test_production_rejects_development_database(database_url):
             _env_file=None,
         )
     assert database_url not in str(error.value)
+    assert "synthetic-config-password" not in str(error.value)
+
+
+@pytest.mark.parametrize("redis_url, error_text", [
+    ("rediss://:synthetic-config-password@[invalid", "RATE_LIMIT_STORAGE_URI must be a valid URL"),
+    ("rediss://:" + "%61" * 12 + "@redis.example/0", "require TLS Redis"),
+    ("rediss://:synthetic-config-password-with-more-than-32-characters@redis.example/0?password=other",
+     "credentials must be provided in the authority"),
+])
+def test_production_redis_validates_effective_credentials_without_echoing_input(redis_url, error_text):
+    with pytest.raises(ValidationError, match=error_text) as error:
+        Settings(
+            APP_ENV="production",
+            JWT_SECRET_KEY="synthetic-configuration-value-for-redaction-check",
+            ORGANIZATION_TAX_NUMBER_ENCRYPTION_KEY=TEST_ORG_TAX_KEY,
+            CORS_ORIGINS="https://school.example",
+            PASSWORD_RESET_URL="https://school.example/reset-password",
+            RATE_LIMIT_STORAGE_URI=redis_url,
+            _env_file=None,
+        )
+    assert redis_url not in str(error.value)
+    assert "synthetic-config-password" not in str(error.value)
 
 
 @pytest.mark.parametrize("origin", [

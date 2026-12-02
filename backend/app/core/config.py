@@ -1,9 +1,18 @@
 from functools import lru_cache
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import SplitResult, parse_qs, unquote, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+
+def _setting_url(value: str, field: str) -> SplitResult:
+    try:
+        return urlsplit(value)
+    except ValueError:
+        raise ValueError(f"{field} must be a valid URL") from None
 
 
 class Settings(BaseSettings):
@@ -131,7 +140,7 @@ class Settings(BaseSettings):
             if not self.cors_origins_list:
                 raise ValueError("At least one HTTPS CORS origin is required in production or staging")
             for origin in self.cors_origins_list:
-                parsed = urlsplit(origin)
+                parsed = _setting_url(origin, "CORS_ORIGINS")
                 host = (parsed.hostname or "").lower()
                 if (
                     parsed.scheme != "https"
@@ -147,8 +156,9 @@ class Settings(BaseSettings):
                     or host.endswith(".localhost")
                 ):
                     raise ValueError("Production and staging CORS origins must be exact HTTPS origins")
-            rate_limit_storage = urlsplit(self.RATE_LIMIT_STORAGE_URI)
+            rate_limit_storage = _setting_url(self.RATE_LIMIT_STORAGE_URI, "RATE_LIMIT_STORAGE_URI")
             rate_limit_host = (rate_limit_storage.hostname or "").lower()
+            rate_limit_password = unquote(rate_limit_storage.password or "")
             if (
                 rate_limit_storage.scheme not in {"redis", "rediss"}
                 or not rate_limit_storage.hostname
@@ -156,36 +166,42 @@ class Settings(BaseSettings):
                 or rate_limit_host == "localhost"
                 or rate_limit_host.endswith(".localhost")
                 or rate_limit_storage.hostname in {"127.0.0.1", "::1"}
-                or rate_limit_storage.password is None
-                or len(rate_limit_storage.password) < 32
-                or "replace" in rate_limit_storage.password.lower()
+                or len(rate_limit_password) < 32
+                or "replace" in rate_limit_password.lower()
             ):
                 raise ValueError(
                     "Production and staging require TLS Redis or the private Compose rate-limit store"
                 )
+            redis_options = parse_qs(rate_limit_storage.query, keep_blank_values=True)
+            if {"username", "password"} & redis_options.keys():
+                raise ValueError("RATE_LIMIT_STORAGE_URI credentials must be provided in the authority")
             if rate_limit_storage.scheme == "rediss":
-                tls_options = parse_qs(rate_limit_storage.query, keep_blank_values=True)
                 if (
-                    any(value != "required" for value in tls_options.get("ssl_cert_reqs", []))
+                    any(value != "required" for value in redis_options.get("ssl_cert_reqs", []))
                     or any(value.lower() not in {"1", "true", "yes", "on"}
-                           for value in tls_options.get("ssl_check_hostname", []))
+                           for value in redis_options.get("ssl_check_hostname", []))
                 ):
                     raise ValueError("TLS Redis requires certificate and hostname verification")
-            reset_url = urlsplit(self.PASSWORD_RESET_URL)
+            reset_url = _setting_url(self.PASSWORD_RESET_URL, "PASSWORD_RESET_URL")
             if reset_url.scheme != "https" or not reset_url.hostname:
                 raise ValueError("PASSWORD_RESET_URL must use HTTPS in production or staging")
             if self.IYZICO_PAYMENT_ENABLED:
-                callback = urlsplit(self.SCHOOL_PAYMENT_CALLBACK_URL)
+                callback = _setting_url(self.SCHOOL_PAYMENT_CALLBACK_URL, "SCHOOL_PAYMENT_CALLBACK_URL")
                 if callback.scheme != "https" or not callback.hostname:
                     raise ValueError("School payment callback URL must use HTTPS when payments are enabled")
             if self.SAAS_PAYMENT_ENABLED:
-                callback = urlsplit(self.SAAS_IYZICO_CALLBACK_URL)
+                callback = _setting_url(self.SAAS_IYZICO_CALLBACK_URL, "SAAS_IYZICO_CALLBACK_URL")
                 if callback.scheme != "https" or not callback.hostname:
                     raise ValueError("SaaS payment callback URL must use HTTPS when payments are enabled")
-            database = urlsplit(self.DATABASE_URL)
-            if database.scheme != "postgresql+asyncpg" or not database.path.strip("/"):
+            try:
+                database = make_url(self.DATABASE_URL)
+            except (ArgumentError, ValueError):
+                raise ValueError("DATABASE_URL must be a valid URL") from None
+            if database.drivername != "postgresql+asyncpg" or not (database.database or "").strip("/"):
                 raise ValueError("DATABASE_URL must use PostgreSQL with asyncpg in production or staging")
-            if database.username == "postgres" and database.password == "postgres":
+            user = database.query.get("user", database.username)
+            password = database.query.get("password", database.password)
+            if user == "postgres" and password == "postgres":
                 raise ValueError("DATABASE_URL must not use the default PostgreSQL credentials")
         return self
 
