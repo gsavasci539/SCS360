@@ -1729,3 +1729,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - `--preflight` gerçek loopback SSH, Docker Compose ve kimlik doğrulamalı Redis PING ile iki kez geçti. Aday imaj, depodaki backend ayar modülü ve ilgili sabit sürüm bağımlılıklarıyla yalnız ön kontrol için oluşturuldu. Compose özel ağı dışa port açmadı. Kimlik doğrulamasız Redis PING reddedildi.
 - Betiğe anahtar için `root:root 0600` zorunluluğu eklendi. Altı ret senaryosu doğrulandı. Yanlış sahiplik, 0644 izni, eksik dosya, sembolik bağlantı, yanlış Redis parolası ve uyumsuz age 1.2.1. Geçici override ve aday konteyner silindi. Redis yeniden başlatılmadı ve mevcut yapılandırma dosyaları aynı kaldı.
 - Geçici dağıtım, Docker ağı ve disk kaldırıldı. Sıradaki adım gerçek Oracle sunucusunda yetkili operatörün açık anahtarı kurup mevcut aday imajla ön kontrolü çalıştırmasıdır. Canlı sunucuya ve kurulu APK'ya erişilmedi.
+
+### Oracle saha ön kontrolü · Kullanıcı doğrulaması
+
+- Kullanıcı Oracle sunucusunda age v1.4.0 kurulumu sırasında arşiv ve aktarılan ikili için iki SHA-256 kontrolünün de geçtiğini bildirdi. Açık anahtar `/etc/scs360-backup-recipient.pub` konumunda `root:root 0600` olarak doğrulandı.
+- Kullanıcı mevcut `localhost/scs360/backend:amd64-86969d6429e3-20261201-204942` aday imajıyla yalnız `--preflight` çalıştırdığını ve sonucun başarılı olduğunu bildirdi. Saha ön kontrolü kullanıcı beyanıyla tamamlandı. Bu oturumda Oracle'a bağlanılmadı ve kurulu APK'ya erişilmedi.
+- Gerçek şifreli yedeğin oluşturulması, veritabanı geçişi ve yayın kabulü bu koşunun dışında. Yedek geri yükleme doğrulaması geçici PostgreSQL kabulünde kayıtlı.

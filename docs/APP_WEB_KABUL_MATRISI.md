@@ -820,3 +820,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **2 Aralık 2026, izole Oracle açık anahtar ön kontrolü.** Gerçek yayın betiğinde sekiz `--preflight` senaryosu geçti. Age ve backend doğrulayıcı gerçek, SSH ve Docker Compose yerel test sınırları, Redis eş ucu loopback RESP test sunucusuydu. Gerçek Oracle ve Linux dosya izinleri saha kabulü açık.
 
 - **2 Aralık 2026, Linux Oracle ön kontrolü.** İzole Alpine WSL2 ortamında `root:root 0600`, gerçek SSH, Compose ve Redis kimlik doğrulaması doğrulandı. İki başarı ve altı ret senaryosu geçti. Gerçek Oracle üzerindeki saha kabulü açık.
+
+- **Oracle saha ön kontrolü, kullanıcı doğrulaması.** Age v1.4.0, iki SHA-256 kontrolü, `root:root 0600` ve `86969d6429e3-20261201-204942` aday imajıyla `--preflight` başarılı olarak bildirildi. Şifreli üretim yedeği, veritabanı geçişi ve yayın bu ön kontrolün dışında.
