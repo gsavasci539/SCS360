@@ -18,6 +18,11 @@ function currentRequest(config: SessionRequest) {
 }
 
 api.interceptors.request.use((config) => {
+  const path = config.url?.split("?", 1)[0] ?? "";
+  if (config.baseURL !== API_BASE_URL || !path.startsWith("/") || path.startsWith("//") ||
+      /[\\\u0000-\u0020\u007f#]|%2f|%5c/i.test(path) || /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(path)) {
+    throw new CanceledError("Uygulama yalnızca yapılandırılan API yoluna istek gönderebilir.");
+  }
   const scoped = config as SessionRequest;
   scoped._scsSession ??= useAuthStore.getState().sessionVersion;
   if (!currentRequest(scoped)) throw new CanceledError("Oturum veya kurum yetkisi değişti", config);

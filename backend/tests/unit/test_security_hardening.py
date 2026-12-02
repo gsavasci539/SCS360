@@ -72,6 +72,7 @@ def test_production_rejects_placeholder_jwt_secret():
 def test_production_accepts_strong_jwt_secret():
     settings = Settings(
         APP_ENV="production",
+        DATABASE_URL="postgresql+asyncpg://scs360:fixture-only@db/school_management",
         JWT_SECRET_KEY="a-unique-production-secret-with-more-than-32-characters",
         ORGANIZATION_TAX_NUMBER_ENCRYPTION_KEY=TEST_ORG_TAX_KEY,
         CORS_ORIGINS="https://school.example",
@@ -87,6 +88,7 @@ def test_production_accepts_strong_jwt_secret():
 def test_production_allows_plain_redis_only_for_private_compose_service():
     settings = Settings(
         APP_ENV="production",
+        DATABASE_URL="postgresql+asyncpg://scs360:fixture-only@db/school_management",
         JWT_SECRET_KEY="a-unique-production-secret-with-more-than-32-characters",
         ORGANIZATION_TAX_NUMBER_ENCRYPTION_KEY=TEST_ORG_TAX_KEY,
         CORS_ORIGINS="https://school.example",
@@ -118,6 +120,41 @@ def test_production_requires_authenticated_shared_rate_limit_storage(storage_uri
             RATE_LIMIT_STORAGE_URI=storage_uri,
             _env_file=None,
         )
+
+
+@pytest.mark.parametrize("tls_option", ["ssl_cert_reqs=none", "ssl_cert_reqs=optional", "ssl_check_hostname=false"])
+def test_production_redis_requires_certificate_and_hostname_verification(tls_option):
+    with pytest.raises(ValidationError, match="certificate and hostname verification") as error:
+        Settings(
+            APP_ENV="production",
+            JWT_SECRET_KEY="synthetic-configuration-value-for-redaction-check",
+            ORGANIZATION_TAX_NUMBER_ENCRYPTION_KEY=TEST_ORG_TAX_KEY,
+            CORS_ORIGINS="https://school.example",
+            PASSWORD_RESET_URL="https://school.example/reset-password",
+            RATE_LIMIT_STORAGE_URI=f"rediss://:synthetic-redis-password-with-more-than-32-characters@redis.example/0?{tls_option}",
+            _env_file=None,
+        )
+    assert "synthetic-configuration-value-for-redaction-check" not in str(error.value)
+    assert "synthetic-redis-password" not in str(error.value)
+
+
+@pytest.mark.parametrize("database_url", [
+    "sqlite+aiosqlite:///:memory:",
+    "postgresql+asyncpg://postgres:postgres@db/school_management",
+])
+def test_production_rejects_development_database(database_url):
+    with pytest.raises(ValidationError, match="DATABASE_URL") as error:
+        Settings(
+            APP_ENV="production",
+            DATABASE_URL=database_url,
+            JWT_SECRET_KEY="synthetic-configuration-value-for-redaction-check",
+            ORGANIZATION_TAX_NUMBER_ENCRYPTION_KEY=TEST_ORG_TAX_KEY,
+            CORS_ORIGINS="https://school.example",
+            PASSWORD_RESET_URL="https://school.example/reset-password",
+            RATE_LIMIT_STORAGE_URI="rediss://:synthetic-redis-password-with-more-than-32-characters@redis.example/0",
+            _env_file=None,
+        )
+    assert database_url not in str(error.value)
 
 
 @pytest.mark.parametrize("origin", [

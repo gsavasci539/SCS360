@@ -806,3 +806,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **2 Aralık 2026, Oracle Redis ortam dosyası ayrımı.** Paylaşılan .env ile önceki fark yeniden üretildi. Ayrı servis dosyasıyla 9 izole senaryo PASS. Oracle Redis kurulumu ve gerçek PING kabulü açık.
 
 - **2 Aralık 2026, Oracle Redis canlı bağlantı kabulü.** Kullanıcının Cloud Shell çıktısında aday backend'den kimlik doğrulamalı Redis PING başarılı. Yeni backend, veritabanı geçişi ve web yayını için uçtan uca kabul bekliyor.
+
+- **2 Aralık 2026, API hedefi ve ortam güvenliği.** 14 Vitest, TypeScript, 12 Node ve 21 geçici DB pytest PASS. Yapılandırılmış API dışına istemci istekleri reddedilir. PostgreSQL ve Redis ayar kapıları devrede. Çalışan canlı servis ve ayrı fiziksel cihaz kabulü açık.

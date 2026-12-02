@@ -1683,3 +1683,10 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Kullanıcının paylaştığı Cloud Shell v2 çıktısı, Oracle üzerinde özel Redis hizmetinin başlatıldığını ve aday backend konteynerinden kimlik doğrulamalı PING'in başarılı olduğunu gösterdi. Ayar yedeği üretildi. Redis kabulü kullanıcı çıktısına göre tamamlandı. Çalışan backend ve web bu adımda değiştirilmedi.
 - Yayına hazırlanan yerel Cloud Shell betiği kaynak SHA dd0e2a7635894a26a938af5392bec517cbb4bde5 ile sabitlendi. SHA GitHub'dan ayrı dizine alınarak kaynak kapsamı, Bash ve gömülü Python sözdizimi doğrulandı. Kaynak dışında yeni test veya uygulama derlemesi başlatılmadı.
 - Sıradaki somut iş, kullanıcının güncel yayın betiğiyle aday imajı oluşturmasını ve yeniden Redis ön kontrolü, DB yedeği, Alembic ve HTTPS kontrollerinin tamamlanmasını doğrulamak. Bu turda canlı dağıtım gerçekleşmedi.
+
+### 2 Aralık 2026 · Depo erişimi ve API güvenlik sınırı
+
+- Kullanıcı onayıyla yalnız SCS360 GitHub deposu private yapıldı. Yetkili erişim ve anonim HTTP 404 ile doğrulandı. Cloud Shell'de sonraki GitHub kaynak indirmesi yetkili oturum gerektiriyor.
+- Web ve Expo API istemcileri oturum bilgilerini eklemeden önce API ana adresini ve göreli yolu denetliyor. Web çerez, CSRF, bearer ve kurum kapsamı akışları korundu. 14 Vitest, TypeScript ve 12 Node testi geçti. Canlı oturum veya yeni cihaz derlemesi bu testlerin kapsamında değildi.
+- Backend, üretim veya staging modunda varsayılan PostgreSQL kimlik bilgilerini ve SQLite hedefini reddediyor. Uzak Redis'te sertifika ve sunucu adı doğrulamasını kapatan seçenekler engellendi. Ayar doğrulama hatalarında girdi değerleri görünmüyor. Geçici DB ile 21 hedefli pytest geçti.
+- Sıradaki somut iş, hassas Git yolları çıkartılmış izole kopyayı iki uzak dalın en güncel SHA'larıyla karşılaştırmak ve uzak geçmiş değişikliği için açık onay almaktır. Canlı sunucu ve kurulu APK değiştirilmedi.

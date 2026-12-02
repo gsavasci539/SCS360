@@ -9,6 +9,18 @@ const user: AuthUser = { id: "user", first_name: "Test", last_name: "User", emai
   organization_id: "org", roles: [{ id: "role", name: "Kantin", slug: "canteen_staff" }], permissions: ["canteen.read", "canteen.write"], branch_ids: ["branch"] };
 afterEach(() => { useAuthStore.getState().clearSession(); vi.restoreAllMocks(); });
 
+it("API istekleri yalnız yapılandırılmış API yolu ve taban adresiyle gönderilir", async () => {
+  useAuthStore.getState().setCookieSession(user, "csrf-test");
+  const adapter = vi.fn<AxiosAdapter>(async (config) => ({ status: 200, statusText: "OK", config, headers: {}, data: {} }));
+  await api.post("/students", {}, { adapter });
+  expect(adapter.mock.calls[0][0].headers.get("X-CSRF-Token")).toBe("csrf-test");
+  for (const url of ["https://other.example/api/ready", "//other.example/ready", "/outside/../ready"]) {
+    await expect(api.post(url, {}, { adapter })).rejects.toThrow("yapılandırılan API yoluna");
+  }
+  await expect(api.get("/ready", { adapter, baseURL: "https://other.example" })).rejects.toThrow("yapılandırılan API yoluna");
+  expect(adapter).toHaveBeenCalledOnce();
+});
+
 it.each([true, false])("geç web oturumu yükleme sonucu yeni hesabı değiştirmez (%s)", async (successful) => {
   vi.spyOn(axios, "get").mockResolvedValueOnce({ data: { data: { csrf_token: "csrf-old" } } });
   let complete!: () => void;

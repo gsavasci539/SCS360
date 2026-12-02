@@ -1,5 +1,5 @@
 from functools import lru_cache
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import model_validator
@@ -7,7 +7,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/school_management"
     JWT_SECRET_KEY: str = "development-only-change-me"
@@ -161,6 +163,14 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Production and staging require TLS Redis or the private Compose rate-limit store"
                 )
+            if rate_limit_storage.scheme == "rediss":
+                tls_options = parse_qs(rate_limit_storage.query, keep_blank_values=True)
+                if (
+                    any(value != "required" for value in tls_options.get("ssl_cert_reqs", []))
+                    or any(value.lower() not in {"1", "true", "yes", "on"}
+                           for value in tls_options.get("ssl_check_hostname", []))
+                ):
+                    raise ValueError("TLS Redis requires certificate and hostname verification")
             reset_url = urlsplit(self.PASSWORD_RESET_URL)
             if reset_url.scheme != "https" or not reset_url.hostname:
                 raise ValueError("PASSWORD_RESET_URL must use HTTPS in production or staging")
@@ -172,6 +182,11 @@ class Settings(BaseSettings):
                 callback = urlsplit(self.SAAS_IYZICO_CALLBACK_URL)
                 if callback.scheme != "https" or not callback.hostname:
                     raise ValueError("SaaS payment callback URL must use HTTPS when payments are enabled")
+            database = urlsplit(self.DATABASE_URL)
+            if database.scheme != "postgresql+asyncpg" or not database.path.strip("/"):
+                raise ValueError("DATABASE_URL must use PostgreSQL with asyncpg in production or staging")
+            if database.username == "postgres" and database.password == "postgres":
+                raise ValueError("DATABASE_URL must not use the default PostgreSQL credentials")
         return self
 
     @property
