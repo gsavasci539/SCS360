@@ -1746,3 +1746,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 - Kullanıcı, önceki şifreli yedekten ayrı PostgreSQL ortamına şema ve izinleri geri yüklediğini ve `ROL/ACL DOĞRULANDI` çıktısını aldığını bildirdi. Üretimden alınan katalog ile geri yüklenen rol tanımları, rol üyelikleri, nesne sahiplikleri, erişim izinleri (ACL) ve satır düzeyi güvenlik (RLS) tanımları eşleşti. Sonuç kullanıcı doğrulamasıyla başarılı kaydedildi.
 - Kimlik doğrulama, PostgreSQL bağlantı kuralları (`pg_hba.conf`), veritabanı geçişi ve dağıtım bu kabulün dışında. Canlı Oracle sunucusuna ve kurulu APK'ya erişilmedi.
+
+### 3 Aralık 2026 · PostgreSQL HBA ve kimlik doğrulama provası
+
+- İki komutlu yerel kabul betiği `output/scs360-pg-hba-kabul.sh` hazırlandı. Salt okunur kaynak toplama adımı diskteki temel HBA kurallarını, backend IPv4 yolunu ve parola doğrulayıcısının yalnız biçimini şifreli pakete alır.
+- İzole Alpine WSL2, gerçek SSH ve PostgreSQL 16 Docker ile sentetik prova geçti. SCRAM ve TLS senaryolarında doğru geçici parola kabul edildi, yanlış ve eksik parola reddedildi. TCP `trust` senaryosunda doğrulama durdu. Unix soketi ve DB port yayını bilgisi ayrı bildirildi. Geçici WSL dağıtımı ve diski kaldırıldı.
+- Sıradaki saha adımı yetkili operatörün Oracle'dan şifreli HBA paketini alıp ayrı kurtarma makinesinde `verify` çalıştırması. Üretimde etkin HBA durumu, TLS sertifikası ve ağ/NSG erişimi bu provanın dışında. Canlı Oracle sunucusuna ve kurulu APK'ya erişilmedi.

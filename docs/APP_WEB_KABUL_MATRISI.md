@@ -826,3 +826,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **Oracle şifreli yedek ve geri yükleme, kullanıcı doğrulaması.** Şifreli üretim yedeği, SHA-256 kontrolleri ve ayrı PostgreSQL ortamında şema/veri geri yükleme başarılı olarak bildirildi. Üretim rolleri, erişim izinleri, veritabanı geçişi ve dağıtım bu kabulün dışında.
 
 - **3 Aralık 2026, PostgreSQL rol ve izin kabulü.** Kullanıcı ayrı PostgreSQL ortamında `ROL/ACL DOĞRULANDI` çıktısını bildirdi. Rol üyelikleri, sahiplikler, nesne izinleri ve RLS tanımları üretimden alınan katalogla eşleşti. Üretim kimlik doğrulaması ve bağlantı kuralları bu kabulün dışında.
+
+- **3 Aralık 2026, PostgreSQL HBA provası.** Ayrı Linux ortamında gerçek PostgreSQL 16 ile SCRAM, TLS, doğru/yanlış/eksik geçici parola ve TCP `trust` reddi doğrulandı. Oracle'dan alınacak gerçek HBA paketiyle kullanıcı doğrulaması açık.
