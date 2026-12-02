@@ -1741,3 +1741,8 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Kullanıcı Oracle veritabanından dağıtım yapmadan şifreli yedek aldığını ve SHA-256 kontrollerinin geçtiğini bildirdi.
 - Kullanıcı arşivi ayrı bir PostgreSQL ortamında geri yüklediğini ve `GERİ YÜKLEME DOĞRULANDI` çıktısını aldığını bildirdi. Şifreli yedek ve arşivdeki şema/verinin geri yüklenmesi kullanıcı doğrulamasıyla başarılı olarak kayda geçti.
 - Üretim rolleri, erişim izinleri, veritabanı geçişi ve dağıtım bu kabulün dışında. Oracle'a bağlanılmadı ve kurulu APK'ya erişilmedi.
+
+### 3 Aralık 2026 · PostgreSQL üretim rol ve izin kabulü
+
+- Kullanıcı, önceki şifreli yedekten ayrı PostgreSQL ortamına şema ve izinleri geri yüklediğini ve `ROL/ACL DOĞRULANDI` çıktısını aldığını bildirdi. Üretimden alınan katalog ile geri yüklenen rol tanımları, rol üyelikleri, nesne sahiplikleri, erişim izinleri (ACL) ve satır düzeyi güvenlik (RLS) tanımları eşleşti. Sonuç kullanıcı doğrulamasıyla başarılı kaydedildi.
+- Kimlik doğrulama, PostgreSQL bağlantı kuralları (`pg_hba.conf`), veritabanı geçişi ve dağıtım bu kabulün dışında. Canlı Oracle sunucusuna ve kurulu APK'ya erişilmedi.
