@@ -1735,3 +1735,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Kullanıcı Oracle sunucusunda age v1.4.0 kurulumu sırasında arşiv ve aktarılan ikili için iki SHA-256 kontrolünün de geçtiğini bildirdi. Açık anahtar `/etc/scs360-backup-recipient.pub` konumunda `root:root 0600` olarak doğrulandı.
 - Kullanıcı mevcut `localhost/scs360/backend:amd64-86969d6429e3-20261201-204942` aday imajıyla yalnız `--preflight` çalıştırdığını ve sonucun başarılı olduğunu bildirdi. Saha ön kontrolü kullanıcı beyanıyla tamamlandı. Bu oturumda Oracle'a bağlanılmadı ve kurulu APK'ya erişilmedi.
 - Gerçek şifreli yedeğin oluşturulması, veritabanı geçişi ve yayın kabulü bu koşunun dışında. Yedek geri yükleme doğrulaması geçici PostgreSQL kabulünde kayıtlı.
+
+### Oracle şifreli yedek ve geri yükleme · Kullanıcı doğrulaması
+
+- Kullanıcı Oracle veritabanından dağıtım yapmadan şifreli yedek aldığını ve SHA-256 kontrollerinin geçtiğini bildirdi.
+- Kullanıcı arşivi ayrı bir PostgreSQL ortamında geri yüklediğini ve `GERİ YÜKLEME DOĞRULANDI` çıktısını aldığını bildirdi. Şifreli yedek ve arşivdeki şema/verinin geri yüklenmesi kullanıcı doğrulamasıyla başarılı olarak kayda geçti.
+- Üretim rolleri, erişim izinleri, veritabanı geçişi ve dağıtım bu kabulün dışında. Oracle'a bağlanılmadı ve kurulu APK'ya erişilmedi.

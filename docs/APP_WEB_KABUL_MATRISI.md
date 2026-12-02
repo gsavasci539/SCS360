@@ -822,3 +822,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **2 Aralık 2026, Linux Oracle ön kontrolü.** İzole Alpine WSL2 ortamında `root:root 0600`, gerçek SSH, Compose ve Redis kimlik doğrulaması doğrulandı. İki başarı ve altı ret senaryosu geçti. Gerçek Oracle üzerindeki saha kabulü açık.
 
 - **Oracle saha ön kontrolü, kullanıcı doğrulaması.** Age v1.4.0, iki SHA-256 kontrolü, `root:root 0600` ve `86969d6429e3-20261201-204942` aday imajıyla `--preflight` başarılı olarak bildirildi. Şifreli üretim yedeği, veritabanı geçişi ve yayın bu ön kontrolün dışında.
+
+- **Oracle şifreli yedek ve geri yükleme, kullanıcı doğrulaması.** Şifreli üretim yedeği, SHA-256 kontrolleri ve ayrı PostgreSQL ortamında şema/veri geri yükleme başarılı olarak bildirildi. Üretim rolleri, erişim izinleri, veritabanı geçişi ve dağıtım bu kabulün dışında.
