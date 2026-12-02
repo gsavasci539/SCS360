@@ -161,6 +161,10 @@ check_backup_encryption() {
     echo 'Yedek alıcı anahtarı dosyası eksik veya okunamıyor.' >&2
     return 1
   fi
+  if [[ $(stat -c '%u:%g:%a' -- "$BACKUP_RECIPIENT_FILE") != '0:0:600' ]]; then
+    echo 'Yedek alıcı anahtarı dosyası root:root sahipliğinde ve 0600 izinli olmalı.' >&2
+    return 1
+  fi
   BACKUP_RECIPIENT=$(< "$BACKUP_RECIPIENT_FILE")
   if [[ ! $BACKUP_RECIPIENT =~ ^age1pq1[0-9a-z]+$ ]] ||
      ! age --encrypt --recipient "$BACKUP_RECIPIENT" </dev/null >/dev/null 2>&1; then

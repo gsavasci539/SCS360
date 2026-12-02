@@ -818,3 +818,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **2 Aralık 2026, Oracle şifreli veritabanı yedeği.** PostgreSQL 18 ve age 1.4 ile 10.000 sentetik kayıt, sıra, ilişki ve indeks ayrı boş veritabanına eksiksiz geri döndü. Yanlış anahtar ve bozuk arşiv geri yüklemeyi başlatmadı. Canlı açık anahtar kurulumu ve Oracle ön kontrolü bekliyor.
 
 - **2 Aralık 2026, izole Oracle açık anahtar ön kontrolü.** Gerçek yayın betiğinde sekiz `--preflight` senaryosu geçti. Age ve backend doğrulayıcı gerçek, SSH ve Docker Compose yerel test sınırları, Redis eş ucu loopback RESP test sunucusuydu. Gerçek Oracle ve Linux dosya izinleri saha kabulü açık.
+
+- **2 Aralık 2026, Linux Oracle ön kontrolü.** İzole Alpine WSL2 ortamında `root:root 0600`, gerçek SSH, Compose ve Redis kimlik doğrulaması doğrulandı. İki başarı ve altı ret senaryosu geçti. Gerçek Oracle üzerindeki saha kabulü açık.
