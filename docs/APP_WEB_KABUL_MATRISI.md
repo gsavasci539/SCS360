@@ -816,3 +816,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **2 Aralık 2026, özel dosya saklama güvenliği.** Kısıtlı dosya oluşturma, yarım yazmanın temizlenmesi, geçersiz ödev ekinin reddi ve kurum/şube erişimi odaklı kontrollerde doğrulandı. İlk koşuda 22 kontrol ve test verisindeki şube atamaları düzeltildikten sonraki koşuda 15 kontrol geçti. Mevcut üretim dosya izinleri ile cihaz ve saha kabulleri açık.
 
 - **2 Aralık 2026, Oracle şifreli veritabanı yedeği.** PostgreSQL 18 ve age 1.4 ile 10.000 sentetik kayıt, sıra, ilişki ve indeks ayrı boş veritabanına eksiksiz geri döndü. Yanlış anahtar ve bozuk arşiv geri yüklemeyi başlatmadı. Canlı açık anahtar kurulumu ve Oracle ön kontrolü bekliyor.
+
+- **2 Aralık 2026, izole Oracle açık anahtar ön kontrolü.** Gerçek yayın betiğinde sekiz `--preflight` senaryosu geçti. Age ve backend doğrulayıcı gerçek, SSH ve Docker Compose yerel test sınırları, Redis eş ucu loopback RESP test sunucusuydu. Gerçek Oracle ve Linux dosya izinleri saha kabulü açık.
