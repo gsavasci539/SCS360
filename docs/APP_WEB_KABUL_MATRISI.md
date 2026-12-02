@@ -814,3 +814,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **2 Aralık 2026, Office yükleme doğrulaması.** Kullanılan Office yükleme yolunda arşiv boyutu, giriş sayısı, tekrar eden giriş ve kabul edilen DOCX/PPTX için odaklı testler geçti. Birim ve SQLite 11 PASS, izole PostgreSQL 5 PASS. Canlı saha ve cihaz işlemi yapılmadı.
 
 - **2 Aralık 2026, özel dosya saklama güvenliği.** Kısıtlı dosya oluşturma, yarım yazmanın temizlenmesi, geçersiz ödev ekinin reddi ve kurum/şube erişimi odaklı kontrollerde doğrulandı. İlk koşuda 22 kontrol ve test verisindeki şube atamaları düzeltildikten sonraki koşuda 15 kontrol geçti. Mevcut üretim dosya izinleri ile cihaz ve saha kabulleri açık.
+
+- **2 Aralık 2026, Oracle şifreli veritabanı yedeği.** PostgreSQL 18 ve age 1.4 ile 10.000 sentetik kayıt, sıra, ilişki ve indeks ayrı boş veritabanına eksiksiz geri döndü. Yanlış anahtar ve bozuk arşiv geri yüklemeyi başlatmadı. Canlı açık anahtar kurulumu ve Oracle ön kontrolü bekliyor.

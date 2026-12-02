@@ -32,3 +32,6 @@ test-results/
 *.log
 *.log.*
 *.dump
+*.dump.age
+*.dump.age.tmp.*
+*.age-identity

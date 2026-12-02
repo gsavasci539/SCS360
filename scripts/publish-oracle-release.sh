@@ -146,10 +146,43 @@ verify_web_files() {
 
 APP=/opt/scs360
 COMPOSE="$APP/compose.yml"
+BACKUP_RECIPIENT_FILE=/etc/scs360-backup-recipient.pub
 cd "$APP"
 exec 9>>"$APP/.rebuild.lock"
 flock -n 9 || { echo 'Başka bir yayın işlemi çalışıyor.'; exit 1; }
 DC=(docker compose -p scs360-new -f "$COMPOSE" --env-file "$APP/.env")
+
+check_backup_encryption() {
+  if ! command -v age >/dev/null; then
+    echo 'Veritabanı yedeği için sunucuda age gerekli.' >&2
+    return 1
+  fi
+  if [[ ! -f $BACKUP_RECIPIENT_FILE || -L $BACKUP_RECIPIENT_FILE || ! -r $BACKUP_RECIPIENT_FILE ]]; then
+    echo 'Yedek alıcı anahtarı dosyası eksik veya okunamıyor.' >&2
+    return 1
+  fi
+  BACKUP_RECIPIENT=$(< "$BACKUP_RECIPIENT_FILE")
+  if [[ ! $BACKUP_RECIPIENT =~ ^age1pq1[0-9a-z]+$ ]] ||
+     ! age --encrypt --recipient "$BACKUP_RECIPIENT" </dev/null >/dev/null 2>&1; then
+    echo 'Geçerli bir age1pq açık anahtarı ve bunu destekleyen age sürümü gerekli.' >&2
+    return 1
+  fi
+}
+
+encrypt_database_backup() (
+  set -o pipefail
+  umask 077
+  local destination=$1 temporary
+  shift
+  temporary=$(mktemp "${destination}.tmp.XXXXXXXX") || return
+  trap 'rm -f -- "$temporary"' EXIT
+  if ! "$@" | age --encrypt --recipient "$BACKUP_RECIPIENT" > "$temporary" || [[ ! -s $temporary ]]; then
+    echo 'Şifreli veritabanı yedeği oluşturulamadı.' >&2
+    return 1
+  fi
+  # Publish only a completed archive and preserve any existing backup.
+  ln -T -- "$temporary" "$destination"
+)
 
 run_backend_preflight() {
   echo '===== BACKEND ORTAM ÖN KONTROLÜ ====='
@@ -221,6 +254,7 @@ probe_candidate() (
   run_backend_preflight "${DC[@]}" -f "$override"
 )
 probe_candidate
+check_backup_encryption
 if [[ $MODE == preflight ]]; then
   exit 0
 fi
@@ -230,7 +264,8 @@ WEB=/var/www/scs360
 STAGE="/var/www/.scs360-stage-$STAMP"
 OLD_WEB="/var/www/.scs360-old-$STAMP"
 ARCHIVE="/tmp/scs360-frontend-$STAMP.tgz"
-mkdir -p "$BACKUP" "$STAGE"
+mkdir -p "$APP/backups" "$STAGE"
+mkdir "$BACKUP"
 cp -a "$COMPOSE" "$APP/.env" "$APP/backend.env" "$BACKUP/"
 OLD_IMAGE=$(docker inspect scs360-new-backend-1 --format '{{.Config.Image}}')
 OLD_ID=$(docker inspect scs360-new-backend-1 --format '{{.Image}}')
@@ -308,9 +343,8 @@ PY
 echo '===== 7. BACKEND DURDUR / DB YEDEK ====='
 BACKEND_STOPPING=1
 "${DC[@]}" stop backend
-docker exec scs360-new-db-1 sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$BACKUP/database.dump"
-test -s "$BACKUP/database.dump"
-docker exec -i scs360-new-db-1 pg_restore -l < "$BACKUP/database.dump" >/dev/null
+encrypt_database_backup "$BACKUP/database.dump.age" \
+  docker exec scs360-new-db-1 sh -c 'exec pg_dump -w -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc'
 echo '===== 8. MIGRATION / BACKEND BASLAT ====='
 PHASE=migration
 "${DC[@]}" run -T --interactive=false --rm --no-deps backend python -m alembic upgrade head
