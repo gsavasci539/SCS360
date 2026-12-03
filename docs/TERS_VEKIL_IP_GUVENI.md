@@ -16,7 +16,10 @@ birlikte ayarlanır. İki vekil adresi aynı yeni alt ağda ve birbirinden farkl
 ## Oracle yayın ön kontrolü
 
 1. Backend portunu yalnızca yetkili ters vekilin erişebildiği bir ağda tutun.
-   Oracle'daki host Nginx için port gerekiyorsa yalnız döngü adresine bağlayın.
+   Oracle'daki host Nginx için port gerekiyorsa Compose'ta açıkça döngü
+   adresine bağlayın. Örnek bağlama `127.0.0.1:5006:5006`. Vekil aynı özel
+   Docker ağındaysa backend portu için host yayını gerekmeyebilir.
+   [Docker port yayımlama kuralları](https://docs.docker.com/engine/network/port-publishing/)
 2. İzole ortamda backend'in Nginx bağlantısında gördüğü kaynak adresi doğrulayın.
    Container ağı, bağlantının kaynak adresini değiştirebilir. Sonuçta doğrulanan
    tam IPv4 veya IPv6 adreslerini `backend.env` içindeki `TRUSTED_PROXY_IPS`
@@ -36,8 +39,10 @@ birlikte ayarlanır. İki vekil adresi aynı yeni alt ağda ve birbirinden farkl
    ```
 
 4. Yeni backend imajıyla yayın betiğinin `--preflight` adımını çalıştırın.
-   Ön kontrol, geçerli ve boş olmayan izin listesiyle Redis bağlantısını
-   sınar. Trafiğin geçeceği vekilden iki ayrı istemci çıkışıyla farklı istemci
+   Ön kontrol, çözümlenen Compose ayarlarında backend portunun dış
+   arayüzlere bağlanmasını ve host veya paylaşılan ağ ad alanını reddeder.
+   Aday imajda dolu vekil izin listesini ve Redis bağlantısını da doğrular.
+   Trafiğin geçeceği vekilden iki ayrı istemci çıkışıyla farklı istemci
    bütçeleri gözlendiğinde, giriş ve oturum yenileme kabulünü tamamlayın.
 
 Desteklenen Uvicorn çalıştırıcıları ASGI kapsamındaki bağlantı adresini korumak

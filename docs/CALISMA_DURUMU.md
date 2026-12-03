@@ -1768,3 +1768,10 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Geçici SQLite ve PostgreSQL ile 44 backend testi, 6 Vitest web oturum testi geçti. İzole Nginx ve Redis ile doğrudan ve vekilli istekler iki Uvicorn örneğinde aynı bütçeyi kullandı. Yerel HTTPS üzerinden web ve Android API giriş, yenileme, çıkış, oturum iptali ve ayrı oturumun korunması doğrulandı.
 - SCS360Mobile `1c100321270994c80a9d5d072b687555c6720bc7` kaynağında JDK 23 ile 17 Robolectric testi geçti. Kotlin istemcisinin giriş ve rol kapsamı, oturum depolaması ve sunucu çıkışı yerel testlerde sınandı. Geçici PostgreSQL, yerel HTTPS servisleri ve izole Linux ortamı kapatıldı.
 - Canlı Oracle vekil zinciri ve fiziksel A26 kabulü açık. Sıradaki iş yeni adayda Oracle backend'in gördüğü gerçek vekil bağlantı IP'sini ayrı kabul ortamında doğrulamak, yalnız bu IP'yi tanımlamak ve `--preflight` çalıştırmak. Canlı sunucuya veya kurulu APK'ya erişilmedi.
+
+### 3 Aralık 2026 · Oracle backend portu ve vekil ön kontrolü
+
+- Oracle yayın betiği aday konteyneri başlatmadan önce çözümlenmiş Compose modelini inceliyor. Backend portu yayımlanacaksa açık döngü adresi şart. Host ve paylaşılan konteyner ağ ad alanları reddediliyor. Ortam değerleri çıktıya yazılmıyor.
+- İzole Linux, host Nginx ve Docker köprüsüyle backend'in gördüğü kaynak IP ölçüldü ve yalnız bu IP'ye güvenildi. Başlık değeri değişse de ilk istemcinin Redis bütçesi dolunca 429 döndü. Ayrı istemci kendi bütçesini kullandı.
+- Gerçek loopback SSH, Docker Compose, parola korumalı Redis ve age anahtarı ile `--preflight` için 3 kabul ve 9 ret senaryosu geçti. Backend ve Redis yeniden başlatılmadı, geçiş veya dağıtım yapılmadı. Koşu sonunda yalnız izole ortam kaldırıldı.
+- Saha adımı Oracle backend'inin gördüğü vekil IP'sini ölçmek ve aday imajla `--preflight` çalıştırmak. ADB bağlı cihaz göstermediği için fiziksel A26 kabulü açık. Canlı sunucuya ve kurulu APK'ya erişilmedi.

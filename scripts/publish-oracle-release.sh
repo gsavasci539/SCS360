@@ -152,6 +152,32 @@ exec 9>>"$APP/.rebuild.lock"
 flock -n 9 || { echo 'Başka bir yayın işlemi çalışıyor.'; exit 1; }
 DC=(docker compose -p scs360-new -f "$COMPOSE" --env-file "$APP/.env")
 
+check_backend_port_bindings() {
+  # Read the resolved Compose model without printing environment values.
+  "${DC[@]}" config --format json 2>/dev/null | python3 -c '
+from ipaddress import ip_address
+import json
+import sys
+
+try:
+    backend = json.load(sys.stdin)["services"]["backend"]
+except (ValueError, KeyError, TypeError):
+    raise SystemExit("Backend Compose ağ ayarları doğrulanamadı.") from None
+
+mode = backend.get("network_mode", "")
+if mode == "host" or mode.startswith(("service:", "container:")):
+    raise SystemExit("Backend için ana makine veya paylaşılan ağ ad alanı kullanılamaz.")
+
+for binding in backend.get("ports", []):
+    try:
+        loopback = ip_address(binding.get("host_ip", "")).is_loopback
+    except ValueError:
+        loopback = False
+    if not loopback:
+        raise SystemExit("Backend portu yalnız döngü adresinde (127.0.0.1 veya ::1) yayımlanabilir.")
+'
+}
+
 check_backup_encryption() {
   if ! command -v age >/dev/null; then
     echo 'Veritabanı yedeği için sunucuda age gerekli.' >&2
@@ -259,6 +285,7 @@ probe_candidate() (
   printf 'services:\n  backend:\n    image: %s\n' "$NEW_IMAGE" > "$override"
   run_backend_preflight "${DC[@]}" -f "$override"
 )
+check_backend_port_bindings
 probe_candidate
 check_backup_encryption
 if [[ $MODE == preflight ]]; then
