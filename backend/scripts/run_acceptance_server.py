@@ -158,7 +158,7 @@ def main():
             from acceptance_school_gateway import install as install_school_gateway
             asyncio.run(install_school_gateway())
         import uvicorn
-        uvicorn.run(app, host="127.0.0.1", port=5016)
+        uvicorn.run(app, host="127.0.0.1", port=5016, proxy_headers=False)
 
 
 if __name__ == "__main__":

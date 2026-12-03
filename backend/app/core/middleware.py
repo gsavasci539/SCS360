@@ -10,6 +10,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.core.config import get_settings
 from app.core.exceptions import AppException
+from app.core.proxy import get_peer_ip, trusted_proxy_header
 from app.core.responses import error_response
 from app.core.web_session import ACCESS_COOKIE, require_csrf
 
@@ -87,6 +88,14 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         )
         response.headers["X-Request-ID"] = request_id
         return response
+
+
+class TrustedProxySchemeMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next) -> Response:
+        proto = trusted_proxy_header(request, get_peer_ip(request), "x-forwarded-proto")
+        if proto in ("http", "https"):
+            request.scope["scheme"] = proto
+        return await call_next(request)
 
 
 def _apply_security_headers(request: Request, response: Response) -> Response:

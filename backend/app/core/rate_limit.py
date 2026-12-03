@@ -1,18 +1,19 @@
 from fastapi import Request
 from slowapi import Limiter
 
-from app.core.config import get_settings
+from app.core.config import get_settings, normalize_ip_address
+from app.core.proxy import get_peer_ip, trusted_proxy_header
 
 settings = get_settings()
 
 
 def get_client_ip(request: Request) -> str:
-    # The backend is only reachable through the bundled reverse proxy in Compose.
-    # Nginx overwrites X-Real-IP, so a client-provided value cannot survive the hop.
-    forwarded_ip = request.headers.get("x-real-ip")
-    if forwarded_ip:
-        return forwarded_ip
-    return request.client.host if request.client else "unknown"
+    peer = get_peer_ip(request)
+    # The proxy replaces the header with a single address. Header chains are
+    # rejected by the address parser.
+    forwarded = trusted_proxy_header(request, peer, "x-forwarded-for")
+    client_ip = normalize_ip_address(forwarded) if forwarded is not None else None
+    return client_ip or peer or "unknown"
 
 
 # Routes opt into their own budgets; there is no blanket default limit.

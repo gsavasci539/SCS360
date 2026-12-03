@@ -2,6 +2,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
@@ -9,6 +10,7 @@ from test_material_files import materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
 from app.application.services.auth_service import AuthService
 from app.core.exceptions import UnauthorizedException
+from app.core.rate_limit import settings as limiter_settings
 from app.core.security import create_access_token, hash_password, hash_token, verify_access_token
 from app.core.web_session import ACCESS_COOKIE, CSRF_HEADER, REFRESH_COOKIE, settings as web_session_settings
 from app.infrastructure.models.models import Branch, PasswordResetToken, Permission, RefreshToken, Role, User, UserBranch, UserRole
@@ -16,8 +18,10 @@ from app.main import app
 
 
 async def test_web_cookie_and_native_bearer_sessions_keep_the_same_school_scope(materials_client, monkeypatch):
-    mobile, sessions, data = materials_client
+    _, sessions, data = materials_client
     origin = "https://test"
+    proxy = "192.0.2.10"
+    monkeypatch.setattr(limiter_settings, "TRUSTED_PROXY_IPS", proxy)
     monkeypatch.setattr(web_session_settings, "CORS_ORIGINS", origin)
     monkeypatch.setattr(web_session_settings, "APP_ENV", "staging")
     login_data = {"email": "teacher@auth.example.com", "password": "CrossClient-Test-2026!"}
@@ -29,7 +33,14 @@ async def test_web_cookie_and_native_bearer_sessions_keep_the_same_school_scope(
         await db.commit()
 
     origin_header = {"Origin": origin}
-    async with AsyncClient(transport=ASGITransport(app=app), base_url=origin) as web:
+    client_options = {
+        "base_url": origin,
+        "headers": {"X-Forwarded-For": "198.51.100.24"},
+    }
+    async with (
+        AsyncClient(transport=ASGITransport(app=app, client=(proxy, 12345)), **client_options) as web,
+        AsyncClient(transport=ASGITransport(app=app, client=(proxy, 12346)), **client_options) as mobile,
+    ):
         browser_login = await web.post("/api/auth/web/login", headers=origin_header, json=login_data)
         assert browser_login.status_code == 200
         browser_session = browser_login.json()["data"]
@@ -69,8 +80,47 @@ async def test_web_cookie_and_native_bearer_sessions_keep_the_same_school_scope(
 
         refreshed_mobile = await mobile.post("/api/auth/refresh", json={"refresh_token": native_session["refresh_token"]})
         assert refreshed_mobile.status_code == 200
-        access_token = refreshed_mobile.json()["data"]["access_token"]
-        assert (await mobile.get("/api/auth/me", headers={"Authorization": f"Bearer {access_token}"})).status_code == 200
+        rotated = refreshed_mobile.json()["data"]
+        rotated_headers = {"Authorization": f"Bearer {rotated['access_token']}"}
+        assert (await mobile.get("/api/auth/me", headers=rotated_headers)).status_code == 200
+        assert (await mobile.post("/api/auth/logout", headers=rotated_headers)).status_code == 200
+        assert (await mobile.get("/api/auth/me", headers=rotated_headers)).status_code == 401
+        assert (await mobile.post("/api/auth/refresh", json={"refresh_token": rotated["refresh_token"]})).status_code == 401
+
+
+@pytest.mark.parametrize("path", ["/api/auth/login", "/api/auth/web/login"])
+async def test_login_budget_is_shared_by_direct_and_verified_forwarded_address(path, materials_client, monkeypatch):
+    _, sessions, data = materials_client
+    origin = "https://test"
+    proxy = "192.0.2.10"
+    client_ip = "198.51.100.17"
+    monkeypatch.setattr(limiter_settings, "TRUSTED_PROXY_IPS", proxy)
+    monkeypatch.setattr(web_session_settings, "CORS_ORIGINS", origin)
+    headers = {"Origin": origin}
+    credentials = {"email": "rate-limit-account@example.com", "password": "Test-Limit-Session-2026!"}
+    async with sessions() as db:
+        teacher = await db.get(User, data["teacher"].id)
+        teacher.email = credentials["email"]
+        teacher.password_hash = hash_password(credentials["password"])
+        await db.commit()
+
+    rejected = {**credentials, "password": "Incorrect-Test-Password!"}
+    async with AsyncClient(transport=ASGITransport(app=app, client=(client_ip, 12345)), base_url=origin) as direct:
+        for _ in range(5):
+            assert (await direct.post(path, headers=headers, json=rejected)).status_code == 401
+        forwarded_headers = {
+            **headers,
+            "X-Real-IP": "203.0.113.23",
+            "Forwarded": "for=203.0.113.24",
+            "X-Forwarded-For": "203.0.113.25",
+        }
+        assert (await direct.post(path, headers=forwarded_headers, json=credentials)).status_code == 429
+
+    async with AsyncClient(transport=ASGITransport(app=app, client=(proxy, 12345)), base_url=origin) as edge:
+        same_address = {**headers, "X-Forwarded-For": f"::ffff:{client_ip}"}
+        assert (await edge.post(path, headers=same_address, json=credentials)).status_code == 429
+        other_address = {**headers, "X-Forwarded-For": "198.51.100.18"}
+        assert (await edge.post(path, headers=other_address, json=credentials)).status_code == 200
 
 
 async def test_logout_revokes_only_its_session_family_and_legacy_tokens_keep_expiry(materials_client, monkeypatch):

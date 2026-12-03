@@ -110,7 +110,7 @@ COPY --chown=10001:10001 backend/ /app/
 ENV PYTHONPATH=/opt/scs360deps PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 HOME=/tmp
 USER 10001:10001
 EXPOSE 5006
-CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5006", "--workers", "1", "--no-access-log"]
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5006", "--workers", "1", "--no-access-log", "--no-proxy-headers"]
 DOCKERFILE
 POD=(podman --root "$WORK/podman-root" --runroot "$WORK/podman-run")
 "${POD[@]}" build --arch amd64 --os linux --jobs=1 --format docker -f "$WORK/imagectx/Containerfile" -t "$IMAGE" "$WORK/imagectx"
@@ -223,7 +223,7 @@ try:
 except ValidationError as exc:
     checks = (
         "APP_ENV", "CHATBOT_LLM_PROVIDER", "JWT_SECRET_KEY", "ORGANIZATION_TAX_NUMBER_ENCRYPTION_KEY",
-        "tax identifier key", "CORS", "PASSWORD_RESET_URL", "callback", "DATABASE_URL"
+        "tax identifier key", "CORS", "PASSWORD_RESET_URL", "callback", "DATABASE_URL", "TRUSTED_PROXY_IPS"
     )
     errors = exc.errors(include_input=False, include_context=False)
     relevant = {name for err in errors for name in checks
@@ -238,6 +238,8 @@ if not urlsplit(settings.DATABASE_URL).scheme.startswith("postgresql"):
     raise SystemExit("Canlı yayın ön kontrolü: PostgreSQL DATABASE_URL gerekli.")
 if "https://scs360.com.tr" not in settings.cors_origins_list:
     raise SystemExit("Canlı yayın ön kontrolü: CORS_ORIGINS ana sitenin HTTPS adresini içermeli.")
+if not getattr(settings, "trusted_proxy_ips", ()):
+    raise SystemExit("Canlı yayın ön kontrolü: aday imaj ve doğrulanmış ters vekil bağlantı adresleri için TRUSTED_PROXY_IPS gerekli.")
 try:
     from redis import Redis
     with Redis.from_url(settings.RATE_LIMIT_STORAGE_URI, socket_connect_timeout=4, socket_timeout=4) as connection:

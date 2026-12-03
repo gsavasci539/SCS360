@@ -13,6 +13,7 @@ from app.core.exceptions import AppException
 from app.core.middleware import (
     RequestLoggingMiddleware,
     SecurityHeadersMiddleware,
+    TrustedProxySchemeMiddleware,
     app_exception_handler,
     generic_exception_handler,
     http_exception_handler,
@@ -115,6 +116,7 @@ app.add_middleware(
 )
 app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(TrustedProxySchemeMiddleware)
 
 
 @app.get("/health", tags=["Health"], include_in_schema=False)

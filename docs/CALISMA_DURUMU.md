@@ -1760,3 +1760,11 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Beklenmeyen API hatalarının yanıtlarına CSP, no-store ve diğer güvenlik başlıkları uygulanıyor. İzinli web kökeni güvenli hata yanıtını alır. Hata ayrıntıları istemciye açılmaz.
 - Geçici SQLite/PostgreSQL oturum, kullanıcı ve rol testlerinde 28 kontrol geçti. API hata yanıtları, CSRF ve web oturumu için 19 birim kontrolü geçti. Üretim veya kurulu APK üzerinde işlem yapılmadı.
 - Sıradaki inceleme ters vekilin bağlantı kaynağını doğrulayan bir oran sınırlama tasarımının web ve Android oturumlarıyla izole doğrulaması. Mevcut kaynak oran sınırlama anahtarı için X-Real-IP başlığına dayanıyor. Gerçek Oracle vekil zinciri incelenmedi.
+
+### 3 Aralık 2026 · Ters vekil IP güveni ve oturum kabulü
+
+- Hız sınırı doğrudan bağlantılarda TCP kaynak adresine bağlı. Yalnız izin listesindeki ters vekilin tek ve geçerli `X-Forwarded-For` değeri kabul ediliyor. Yinelenen ve zincir biçimindeki başlıklar bağlantı adresine dönüyor. IPv4 ve IPv4 eşlemeli IPv6 aynı hız sınırını paylaşıyor.
+- Backend ve Oracle imajı Uvicorn'un başlıklardan bağlantı adresini değiştirmesini devre dışı bırakıyor. API yönlendirmeleri HTTPS bilgisini yalnız izin listesindeki vekilden alıyor. Paket Compose'u iki vekili ayrı ağda sabit adresleriyle tanımlıyor. Oracle yayın ön kontrolü aday imajda vekil adresi yapılandırmasını arıyor.
+- Geçici SQLite ve PostgreSQL ile 44 backend testi, 6 Vitest web oturum testi geçti. İzole Nginx ve Redis ile doğrudan ve vekilli istekler iki Uvicorn örneğinde aynı bütçeyi kullandı. Yerel HTTPS üzerinden web ve Android API giriş, yenileme, çıkış, oturum iptali ve ayrı oturumun korunması doğrulandı.
+- SCS360Mobile `1c100321270994c80a9d5d072b687555c6720bc7` kaynağında JDK 23 ile 17 Robolectric testi geçti. Kotlin istemcisinin giriş ve rol kapsamı, oturum depolaması ve sunucu çıkışı yerel testlerde sınandı. Geçici PostgreSQL, yerel HTTPS servisleri ve izole Linux ortamı kapatıldı.
+- Canlı Oracle vekil zinciri ve fiziksel A26 kabulü açık. Sıradaki iş yeni adayda Oracle backend'in gördüğü gerçek vekil bağlantı IP'sini ayrı kabul ortamında doğrulamak, yalnız bu IP'yi tanımlamak ve `--preflight` çalıştırmak. Canlı sunucuya veya kurulu APK'ya erişilmedi.

@@ -26,7 +26,7 @@ python scripts/seed_demo_data.py
 ## Çalıştırma
 
 ```bash
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8000 --no-proxy-headers
 ```
 
 Worker:

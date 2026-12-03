@@ -1,8 +1,9 @@
 from functools import lru_cache
+from ipaddress import IPv6Address, ip_address
 from urllib.parse import SplitResult, parse_qs, unquote, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -13,6 +14,21 @@ def _setting_url(value: str, field: str) -> SplitResult:
         return urlsplit(value)
     except ValueError:
         raise ValueError(f"{field} must be a valid URL") from None
+
+
+def normalize_ip_address(value: str) -> str | None:
+    """Accept one address literal and use the same key for mapped IPv4."""
+    if "%" in value:
+        return None
+    try:
+        address = ip_address(value.strip())
+    except ValueError:
+        return None
+    if isinstance(address, IPv6Address) and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    if address.is_unspecified or address.is_multicast:
+        return None
+    return str(address)
 
 
 class Settings(BaseSettings):
@@ -80,6 +96,7 @@ class Settings(BaseSettings):
     BUSINESS_TIMEZONE: str = "Europe/Istanbul"
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173,http://localhost"
     RATE_LIMIT_STORAGE_URI: str = "memory://"
+    TRUSTED_PROXY_IPS: str = ""
 
     # LLM Configuration for Chatbot
     # Default: Ollama (free local LLM)
@@ -93,6 +110,23 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o-mini"
     OPENAI_BASE_URL: str | None = None
+
+    @field_validator("TRUSTED_PROXY_IPS")
+    @classmethod
+    def validate_trusted_proxy_ips(cls, value: str) -> str:
+        if not value.strip():
+            return ""
+        normalized = []
+        for item in value.split(","):
+            address = normalize_ip_address(item)
+            if address is None:
+                raise ValueError("TRUSTED_PROXY_IPS must contain exact IPv4 or IPv6 addresses")
+            normalized.append(address)
+        return ",".join(dict.fromkeys(normalized))
+
+    @property
+    def trusted_proxy_ips(self) -> frozenset[str]:
+        return frozenset(self.TRUSTED_PROXY_IPS.split(",")) if self.TRUSTED_PROXY_IPS else frozenset()
 
     @model_validator(mode="after")
     def validate_security_settings(self) -> "Settings":

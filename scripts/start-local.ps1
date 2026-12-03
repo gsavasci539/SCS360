@@ -48,7 +48,7 @@ function Remember-Process($Process, [string]$Service, [string]$Executable) {
 try {
     $backendListener = Find-Listener $BackendPort
     if (!$backendListener) {
-        $process = Start-Process -FilePath $python -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$BackendPort") -WorkingDirectory $backendFolder -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stateFolder 'backend.log') -RedirectStandardError (Join-Path $stateFolder 'backend-error.log')
+        $process = Start-Process -FilePath $python -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$BackendPort", '--no-proxy-headers') -WorkingDirectory $backendFolder -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stateFolder 'backend.log') -RedirectStandardError (Join-Path $stateFolder 'backend-error.log')
         $created.Add($process)
         Remember-Process $process 'backend' $python
     }

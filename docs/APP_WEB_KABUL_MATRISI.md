@@ -830,3 +830,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **3 Aralık 2026, PostgreSQL HBA provası.** Ayrı Linux ortamında gerçek PostgreSQL 16 ile SCRAM, TLS, doğru/yanlış/eksik geçici parola ve TCP `trust` reddi doğrulandı. Oracle'dan alınacak gerçek HBA paketiyle kullanıcı doğrulaması açık.
 
 - **3 Aralık 2026, kullanıcı yetkileri ve API hata güvenliği.** SQLite ve geçici PostgreSQL’de rol/şube sınırı, kullanıcı düzenleme ve web/mobil oturum kontrolleri 28 PASS. API 500 başlıkları, CORS ve CSRF dahil birim kontrolleri 19 PASS. Canlı ve cihaz kabulü bu koşunun dışında.
+
+- **3 Aralık 2026, ters vekil ve oturum kabulü.** 44 backend, 6 web istemci ve 17 Kotlin/Robolectric testi geçti. Gerçek Nginx ve Redis ile sahte başlıklar hız sınırını değiştirmedi. Yerel HTTPS üzerinden web çerezi ve Android bearer ile giriş, yenileme, çıkış, oturum ayrımı ve HTTPS yönlendirmesinin korunması doğrulandı. Oracle'daki gerçek vekil IP'si ve fiziksel A26 kabulü açık.
