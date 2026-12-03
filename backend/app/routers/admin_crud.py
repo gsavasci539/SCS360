@@ -19,7 +19,7 @@ from app.core.exceptions import (
 from app.core.permissions import PermissionChecker
 from app.core.responses import paginate, success_response
 from app.core.role_catalog import ROLE_NAMES
-from app.core.tenant import TenantContext
+from app.core.tenant import INSTITUTION_ADMIN_ROLE_SLUGS, TenantContext
 from app.infrastructure.models.models import (
     Parent,
     ParentRelationType,
@@ -145,7 +145,7 @@ async def create_role(
         raise ValidationException("Rol adı ve kısa kodu zorunludur")
     if not re.fullmatch(r"[a-z][a-z0-9_-]*", slug):
         raise ValidationException("Rol kodu küçük Latin harf, rakam, tire ve alt çizgi içerebilir")
-    if slug in ROLE_NAMES or slug in {"super_admin", "superadmin", "admin", "teacher1", "teacher2", "teacher3"}:
+    if slug in ROLE_NAMES or slug in INSTITUTION_ADMIN_ROLE_SLUGS or slug in {"super_admin", "superadmin", "teacher1", "teacher2", "teacher3"}:
         raise ValidationException("Bu rol kodu standart roller için ayrılmış")
     organization_id = tenant.organization_id
     await db.execute(update(Organization).where(Organization.id == organization_id).values(updated_at=Organization.updated_at))
@@ -192,6 +192,10 @@ async def _replace_role_permissions(role_id: UUID, body: RolePermissionMatrix, t
         raise NotFoundException("Rol bulunamadı")
     if role.is_system or role.organization_id != tenant.organization_id:
         raise ForbiddenException("Bu rolün izinleri değiştirilemez")
+    if role.slug in INSTITUTION_ADMIN_ROLE_SLUGS and not tenant.has_institution_wide_branch_access:
+        raise ForbiddenException("Kurum genelindeki rolün izinlerini değiştiremezsiniz")
+    if role.slug == "owner" and not (tenant.platform_admin or tenant.is_organization_owner):
+        raise ForbiddenException("Kurum sahibi rolünün izinlerini değiştiremezsiniz")
     await db.execute(update(Role).where(Role.id == role_id).values(updated_at=Role.updated_at))
     ids = set(body.permission_ids)
     current = set((await db.scalars(select(RolePermission.permission_id).where(RolePermission.role_id == role_id))).all())

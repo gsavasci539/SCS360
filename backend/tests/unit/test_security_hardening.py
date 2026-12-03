@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from app.core.config import Settings
 from app.core.database import engine
 from app.core.exceptions import ValidationException
-from app.core.middleware import SecurityHeadersMiddleware
+from app.core.middleware import RequestLoggingMiddleware, SecurityHeadersMiddleware, generic_exception_handler, settings
 from app.core.web_session import ACCESS_COOKIE
 from app.application.schemas.organization import OrganizationResponse
 from app.infrastructure.storage import uploads
@@ -264,6 +264,35 @@ def test_csrf_rejection_keeps_api_security_headers():
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["content-security-policy"] == "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'"
+
+
+@pytest.mark.parametrize("origin", ["https://school.example", "https://other.example", None])
+def test_unhandled_api_errors_keep_security_headers_and_only_allow_trusted_origins(monkeypatch, origin):
+    monkeypatch.setattr(settings, "CORS_ORIGINS", "https://school.example")
+    app = FastAPI()
+    app.add_exception_handler(Exception, generic_exception_handler)
+    app.add_middleware(RequestLoggingMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
+
+    @app.get("/api/private")
+    def fail():
+        raise RuntimeError("Synthetic server diagnostic")
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.get("/api/private", headers={"Origin": origin} if origin else {})
+
+    assert response.status_code == 500
+    assert response.headers["cache-control"] == "no-store, max-age=0"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+    assert response.headers["x-request-id"] == response.json()["request_id"]
+    assert "Synthetic server diagnostic" not in response.text
+    if origin == "https://school.example":
+        assert response.headers["access-control-allow-origin"] == origin
+        assert response.headers["access-control-allow-credentials"] == "true"
+        assert response.headers["vary"] == "Origin"
+    else:
+        assert "access-control-allow-origin" not in response.headers
 
 
 def test_frontend_nginx_keeps_security_headers_on_immutable_assets():

@@ -27,6 +27,8 @@ PERMISSION_ALIASES: dict[str, str] = {
     "consent.read": "consents.read", "consent.write": "consents.write",
 }
 
+INSTITUTION_ADMIN_ROLE_SLUGS = frozenset({"org_admin", "admin", "administrator", "school_admin", "manager", "principal"})
+
 
 def effective_roles(user):
     return [role for role in user.roles if role.deleted_at is None and role.organization_id in {None, user.organization_id}]
@@ -60,9 +62,8 @@ class TenantContext:
     @property
     def has_institution_wide_branch_access(self) -> bool:
         """Only explicit institution/platform administrator roles inherit all branches."""
-        legacy_institution_admins = {"org_admin", "admin", "administrator", "school_admin", "manager", "principal"}
         return (self.is_super_admin or self.platform_admin or self.is_organization_owner
-                or bool(self.role_slugs & legacy_institution_admins))
+                or bool(self.role_slugs & INSTITUTION_ADMIN_ROLE_SLUGS))
 
     def has_permission(self, permission: str) -> bool:
         if permission == "super_admin":

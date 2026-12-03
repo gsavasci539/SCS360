@@ -89,6 +89,29 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         return response
 
 
+def _apply_security_headers(request: Request, response: Response) -> Response:
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.path.startswith("/api/"):
+        response.headers["Content-Security-Policy"] = _API_CONTENT_SECURITY_POLICY
+        cache_control = response.headers.get("Cache-Control", "")
+        directives = {part.split("=", 1)[0].strip().casefold() for part in cache_control.split(",")}
+        if "no-store" not in directives:
+            response.headers["Cache-Control"] = "no-store, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
+
+
+def _apply_allowed_origin(request: Request, response: Response) -> None:
+    origin = request.headers.get("origin")
+    if origin and origin in settings.cors_origins_list:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers.add_vary_header("Origin")
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Apply response protections centrally, including API errors and preflights."""
 
@@ -104,33 +127,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 from fastapi.responses import JSONResponse
 
                 response = JSONResponse(status_code=exc.status_code, content=error_response(exc.message, exc.errors))
-                response.headers.setdefault("X-Content-Type-Options", "nosniff")
-                response.headers.setdefault("X-Frame-Options", "DENY")
-                response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-                response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-                if request.url.path.startswith("/api/"):
-                    response.headers["Content-Security-Policy"] = _API_CONTENT_SECURITY_POLICY
-                    response.headers["Cache-Control"] = "no-store, max-age=0"
-                    response.headers["Pragma"] = "no-cache"
-                origin = request.headers.get("origin")
-                if origin and origin in settings.cors_origins_list:
-                    response.headers["Access-Control-Allow-Origin"] = origin
-                    response.headers["Access-Control-Allow-Credentials"] = "true"
-                    response.headers["Vary"] = "Origin"
-                return response
-        response = await call_next(request)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        if request.url.path.startswith("/api/"):
-            response.headers["Content-Security-Policy"] = _API_CONTENT_SECURITY_POLICY
-            cache_control = response.headers.get("Cache-Control", "")
-            directives = {part.split("=", 1)[0].strip().casefold() for part in cache_control.split(",")}
-            if "no-store" not in directives:
-                response.headers["Cache-Control"] = "no-store, max-age=0"
-            response.headers["Pragma"] = "no-cache"
-        return response
+                _apply_allowed_origin(request, response)
+                return _apply_security_headers(request, response)
+        return _apply_security_headers(request, await call_next(request))
 
 
 async def app_exception_handler(request: Request, exc: AppException) -> Response:
@@ -182,6 +181,9 @@ async def generic_exception_handler(request: Request, exc: Exception) -> Respons
     # Exception strings and tracebacks can contain SQL parameters or provider
     # payload fragments (including identity data). Keep production logs opaque.
     logger.error("unhandled_exception", error_type=type(exc).__name__, path=_log_route(request), request_id=request_id)
-    return JSONResponse(status_code=500, content={
+    response = JSONResponse(status_code=500, content={
         **error_response("Beklenmeyen bir hata oluştu"), "request_id": request_id,
     }, headers={"X-Request-ID": request_id} if request_id else None)
+    # The server error handler runs outside the regular response middleware.
+    _apply_allowed_origin(request, response)
+    return _apply_security_headers(request, response)

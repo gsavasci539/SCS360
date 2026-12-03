@@ -20,7 +20,7 @@ from app.core.exceptions import ConflictException, ForbiddenException, Validatio
 from app.core.permissions import PermissionChecker
 from app.core.responses import paginate, success_response
 from app.core.security import hash_password
-from app.core.tenant import TenantContext
+from app.core.tenant import INSTITUTION_ADMIN_ROLE_SLUGS, TenantContext
 from app.infrastructure.models.models import Branch, Organization, Role, User, UserBranch, UserRole, UserStatus
 from app.infrastructure.repositories.base import BaseRepository
 
@@ -36,24 +36,12 @@ def can_manage_owner_accounts(tenant):
     return tenant.is_super_admin or tenant.platform_admin or tenant.is_organization_owner
 
 
-async def require_owner_account_mutation_access(db, tenant, user):
-    if can_manage_owner_accounts(tenant):
-        return
-    roles, assignments = Role.__table__, UserRole.__table__
-    owner_assignment = select(roles.c.id).join(assignments, assignments.c.role_id == roles.c.id).where(
-        assignments.c.user_id == user.id,
-        roles.c.slug == "owner",
-        roles.c.deleted_at.is_(None),
-        (roles.c.organization_id == user.organization_id) | roles.c.organization_id.is_(None),
-    )
-    if await db.scalar(select(owner_assignment.exists())):
-        raise ForbiddenException("Kurum sahibi hesabının erişimini yalnız kurum sahibi veya platform yöneticisi değiştirebilir")
-
-
 def can_change_role(tenant, role):
     if role.slug in {"super_admin", "superadmin"}:
         return False
     if role.slug == "owner" and not can_manage_owner_accounts(tenant):
+        return False
+    if role.slug in INSTITUTION_ADMIN_ROLE_SLUGS and not tenant.has_institution_wide_branch_access:
         return False
     return all(tenant.has_permission(permission.code) for permission in role.permissions)
 
@@ -62,6 +50,35 @@ async def access_ids(db, model, identifier):
     table = model.__table__
     column = table.c.role_id if model is UserRole else table.c.branch_id
     return set((await db.scalars(select(column).where(table.c.user_id == identifier))).all())
+
+
+async def require_account_branch_scope(db, tenant, user_id):
+    if tenant.has_institution_wide_branch_access and not tenant.branch_ids:
+        return
+    current_branches = await access_ids(db, UserBranch, user_id)
+    if current_branches - set(tenant.branch_ids) or (
+        not current_branches and await access_ids(db, UserRole, user_id)
+    ):
+        raise ForbiddenException("Yalnız şube kapsamınızdaki kullanıcıların erişimini düzenleyebilirsiniz")
+
+
+async def require_account_security_mutation_access(db, tenant, user):
+    if can_manage_owner_accounts(tenant):
+        return
+    await require_account_branch_scope(db, tenant, user.id)
+    roles = await db.scalars(
+        select(Role).join(UserRole, UserRole.role_id == Role.id)
+        .options(selectinload(Role.permissions))
+        .where(
+            UserRole.user_id == user.id,
+            Role.deleted_at.is_(None),
+            (Role.organization_id == user.organization_id) | Role.organization_id.is_(None),
+        )
+        .order_by(Role.id)
+        .with_for_update(of=Role)
+    )
+    if any(not can_change_role(tenant, role) for role in roles):
+        raise ForbiddenException("Yetki kapsamınızı aşan hesabın erişimini değiştiremezsiniz")
 
 
 async def lock_user_account(db, tenant, user_id):
@@ -74,12 +91,7 @@ async def lock_user_account(db, tenant, user_id):
 
 async def lock_user_access(db, tenant, user_id):
     user = await lock_user_account(db, tenant, user_id)
-    if tenant.branch_ids:
-        current_branches = await access_ids(db, UserBranch, user_id)
-        if current_branches - set(tenant.branch_ids) or (
-            not current_branches and await access_ids(db, UserRole, user_id)
-        ):
-            raise ForbiddenException("Yalnız şube kapsamınızdaki kullanıcıların erişimini düzenleyebilirsiniz")
+    await require_account_branch_scope(db, tenant, user_id)
     return user
 
 
@@ -269,7 +281,7 @@ async def update_user(
     status_changed = data.get("status", user.status) != user.status
     revoke_sessions = password is not None or status_changed
     if email_changed or revoke_sessions:
-        await require_owner_account_mutation_access(db, tenant, user)
+        await require_account_security_mutation_access(db, tenant, user)
     if email_changed:
         table = User.__table__
         if (await db.execute(select(table.c.id).where(table.c.email == data["email"], table.c.id != user.id))).first():
@@ -299,7 +311,7 @@ async def delete_user(
     user = await lock_user_account(db, tenant, user_id)
     if user.is_super_admin:
         raise ConflictException("Ana platform hesabı kullanıcı ekranından silinemez")
-    await require_owner_account_mutation_access(db, tenant, user)
+    await require_account_security_mutation_access(db, tenant, user)
     user.status = UserStatus.PASSIVE
     await repo.soft_delete(user)
     await AuthService(db).invalidate_account_tokens(user.id, revoke_sessions=True)
@@ -320,7 +332,8 @@ async def assign_roles(
     current_ids = await access_ids(db, UserRole, user_id)
     roles = list(
         (await db.execute(select(Role).options(selectinload(Role.permissions))
-            .where(Role.id.in_(role_ids | current_ids), Role.deleted_at.is_(None))))
+            .where(Role.id.in_(role_ids | current_ids), Role.deleted_at.is_(None))
+            .order_by(Role.id).with_for_update(of=Role)))
         .scalars()
         .all()
     )
@@ -355,7 +368,7 @@ async def assign_branches(
         raise ForbiddenException()
     current_ids = await access_ids(db, UserBranch, user_id)
     if current_ids != branch_ids:
-        await require_owner_account_mutation_access(db, tenant, user)
+        await require_account_security_mutation_access(db, tenant, user)
     if current_ids - branch_ids:
         await db.execute(UserBranch.__table__.delete().where(UserBranch.user_id == user_id,
             UserBranch.branch_id.in_(current_ids - branch_ids)))

@@ -5,7 +5,7 @@ from sqlalchemy.orm import selectinload
 from test_saas_platform import platform_client, plan_and_tenant  # noqa: F401
 from test_material_files import materials_client, headers  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
-from app.infrastructure.models.models import Branch, User, UserRole, UserBranch
+from app.infrastructure.models.models import Branch, Permission, Role, User, UserRole, UserBranch
 
 
 async def test_owner_assigns_roles_and_branches_atomically_without_cross_tenant_access(platform_client):
@@ -67,3 +67,64 @@ async def test_owner_with_one_assigned_branch_can_open_every_branch_in_own_insti
     assert actual_ids == branch_ids, {"actual": actual_ids, "expected": branch_ids, "rows": rows.json()}
     foreign = await client.get(f'/api/branches/{data["branch"].id}', headers=headers(owner))
     assert foreign.status_code == 404, foreign.text
+
+
+async def test_delegated_account_management_requires_role_and_branch_scope(materials_client):
+    client, sessions, data = materials_client
+    org, branch = data["org"], data["branch"]
+    async with sessions() as db:
+        read = Permission(code="users.read", name="Accounts read", module="users")
+        write = Permission(code="users.write", name="Accounts write", module="users")
+        roles_write = Permission(code="role.write", name="Roles write", module="role")
+        finance = Permission(code="finance.read", name="Finance read", module="finance")
+        delegate_role = Role(name="Account delegate", slug="account_delegate", organization_id=org.id,
+            permissions=[read, write, roles_write])
+        regular_role = Role(name="Regular staff", slug="account_regular", organization_id=org.id,
+            permissions=[read])
+        finance_role = Role(name="Finance staff", slug="account_finance", organization_id=org.id,
+            permissions=[finance])
+        legacy_role = Role(name="Legacy administrator", slug="principal", organization_id=org.id)
+        sibling = Branch(name="Second delegated branch", organization_id=org.id)
+        db.add_all([delegate_role, regular_role, finance_role, legacy_role, sibling])
+        await db.flush()
+
+        def account(name, role, branches):
+            return User(email=f"{name}@test.invalid", password_hash="unchanged",
+                first_name="Account", last_name="Test", organization_id=org.id, roles=[role], branches=branches)
+
+        delegate = account("account-delegate", delegate_role, [branch])
+        regular = account("account-regular", regular_role, [branch])
+        privileged = account("account-finance", finance_role, [branch])
+        multi_branch = account("account-multibranch", regular_role, [branch, sibling])
+        db.add_all([delegate, regular, privileged, multi_branch])
+        await db.commit()
+
+    auth = headers(delegate)
+    for protected in (privileged, multi_branch):
+        path = f"/api/users/{protected.id}"
+        for changes in ({"email": "blocked@test.invalid"}, {"password": "SyntheticPassword123!"}, {"status": "PASSIVE"}):
+            response = await client.put(path, headers=auth, json=changes)
+            assert response.status_code == 403, response.text
+        assert (await client.delete(path, headers=auth)).status_code == 403
+
+    for slug in ("principal", "administrator", "school_admin", "manager"):
+        created = await client.post("/api/roles", headers=auth, json={"name": "Reserved role", "slug": slug})
+        assert created.status_code == 422, created.text
+    response = await client.put(f"/api/roles/{legacy_role.id}/permissions", headers=auth,
+        json={"permission_ids": [str(read.id)]})
+    assert response.status_code == 403, response.text
+    response = await client.post(f"/api/users/{regular.id}/roles", headers=auth,
+        json={"role_ids": [str(legacy_role.id)]})
+    assert response.status_code == 403, response.text
+
+    regular_update = await client.put(f"/api/users/{regular.id}", headers=auth,
+        json={"password": "AllowedSynthetic123!", "email": "renamed-regular@test.invalid", "status": "PASSIVE"})
+    assert regular_update.status_code == 200, regular_update.text
+    assert regular_update.json()["data"]["status"] == "PASSIVE"
+    async with sessions() as db:
+        for protected in (privileged, multi_branch):
+            row = await db.get(User, protected.id)
+            assert (row.email, row.password_hash, row.status.value, row.deleted_at) == (
+                protected.email, "unchanged", "ACTIVE", None,
+            )
+        assert set(await db.scalars(select(UserRole.role_id).where(UserRole.user_id == regular.id))) == {regular_role.id}

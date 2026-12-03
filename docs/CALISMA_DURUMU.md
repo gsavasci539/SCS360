@@ -1752,3 +1752,11 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - İki komutlu yerel kabul betiği `output/scs360-pg-hba-kabul.sh` hazırlandı. Salt okunur kaynak toplama adımı diskteki temel HBA kurallarını, backend IPv4 yolunu ve parola doğrulayıcısının yalnız biçimini şifreli pakete alır.
 - İzole Alpine WSL2, gerçek SSH ve PostgreSQL 16 Docker ile sentetik prova geçti. SCRAM ve TLS senaryolarında doğru geçici parola kabul edildi, yanlış ve eksik parola reddedildi. TCP `trust` senaryosunda doğrulama durdu. Unix soketi ve DB port yayını bilgisi ayrı bildirildi. Geçici WSL dağıtımı ve diski kaldırıldı.
 - Sıradaki saha adımı yetkili operatörün Oracle'dan şifreli HBA paketini alıp ayrı kurtarma makinesinde `verify` çalıştırması. Üretimde etkin HBA durumu, TLS sertifikası ve ağ/NSG erişimi bu provanın dışında. Canlı Oracle sunucusuna ve kurulu APK'ya erişilmedi.
+
+### 3 Aralık 2026 · Hesap yetkileri ve API hata yanıtları
+
+- Yetki devri yapılan kullanıcılar artık kendi rol veya şube kapsamlarını aşan hesapların parolasını, e-postasını ve durumunu değiştiremiyor. Aynı kontrol hesap silme ve şube erişimi değişikliklerine uygulandı. Kurum sahibi ve platform yöneticisi akışları korundu.
+- Kurum geneline erişim veren eski yönetici rol kodları özel rol oluştururken ayrıldı. Bu rollerin atanması ve izinlerinin değiştirilmesi kurum geneli yetki gerektirir. Mevcut rol kayıtları yeniden yazılmadı.
+- Beklenmeyen API hatalarının yanıtlarına CSP, no-store ve diğer güvenlik başlıkları uygulanıyor. İzinli web kökeni güvenli hata yanıtını alır. Hata ayrıntıları istemciye açılmaz.
+- Geçici SQLite/PostgreSQL oturum, kullanıcı ve rol testlerinde 28 kontrol geçti. API hata yanıtları, CSRF ve web oturumu için 19 birim kontrolü geçti. Üretim veya kurulu APK üzerinde işlem yapılmadı.
+- Sıradaki inceleme ters vekilin bağlantı kaynağını doğrulayan bir oran sınırlama tasarımının web ve Android oturumlarıyla izole doğrulaması. Mevcut kaynak oran sınırlama anahtarı için X-Real-IP başlığına dayanıyor. Gerçek Oracle vekil zinciri incelenmedi.
