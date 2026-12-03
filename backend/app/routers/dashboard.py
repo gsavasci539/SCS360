@@ -21,6 +21,7 @@ router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
 
 @router.get("/summary")
 async def get_dashboard_summary(
+    branch_id: UUID | None = None,
     db: AsyncSession = Depends(get_db, scope="function"),
     tenant: TenantContext = Depends(PermissionChecker("dashboard.read", "dashboard.view")),
 ):
@@ -45,11 +46,27 @@ async def get_dashboard_summary(
         Payment.payment_date >= start, Payment.payment_date < end).with_only_columns(Payment.amount))).all()
     debts = (await db.execute(scoped(Debt).where(Debt.deleted_at.is_(None), Debt.status != DebtStatus.CANCELLED)
         .with_only_columns((Debt.amount - Debt.paid_amount).label("remaining_amount"), Debt.due_date))).all()
-    absent = scoped(AttendanceRecord).where(AttendanceRecord.attendance_date == today, AttendanceRecord.status == AttendanceStatus.ABSENT)
+    attendance = scoped(AttendanceRecord).where(
+        AttendanceRecord.attendance_date == today,
+        AttendanceRecord.deleted_at.is_(None),
+    )
+    allowed_students = db.info.get("accessible_student_ids")
+    if allowed_students is not None:
+        attendance = attendance.where(AttendanceRecord.student_id.in_(allowed_students))
+    if branch_id is not None:
+        await repo.require_related(branch_id, Branch)
+        attendance = attendance.where(AttendanceRecord.branch_id == branch_id)
+    attendance = attendance.with_only_columns(AttendanceRecord.status, func.count()).group_by(AttendanceRecord.status)
+    attendance_counts = dict((await db.execute(attendance)).tuples().all())
+    today_by_status = {
+        f"{status.value.lower()}_today": attendance_counts.get(status, 0)
+        for status in AttendanceStatus
+    }
     return success_response({"total_students": await count(students),
         "active_students": await count(students.where(Student.status == StudentStatus.ACTIVE)),
         "total_branches": await count(branches), "total_classes": await count(classes),
-        "absent_today": await count(absent), "monthly_payments": float(sum(row.amount for row in payments)),
+        **today_by_status, "attendance_total_today": sum(today_by_status.values()),
+        "monthly_payments": float(sum(row.amount for row in payments)),
         "pending_debt": float(sum(row.remaining_amount for row in debts if row.remaining_amount > 0 and row.due_date >= today)),
         "overdue_debt": float(sum(row.remaining_amount for row in debts if row.remaining_amount > 0 and row.due_date < today))})
 
