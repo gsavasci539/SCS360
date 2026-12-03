@@ -8,10 +8,13 @@ bağlantı adresine dönülür. `X-Real-IP` ve `Forwarded` hız sınırını etk
 ## Docker Compose
 
 Paketle gelen Nginx ve frontend vekili varsayılan olarak `edge-api` ağında
-`10.244.254.2` ve `10.244.254.3` adreslerini kullanır. Compose bu iki adresi
-backend'e aktarır. Ağ mevcut bir ağla çakışırsa Compose ortamında
-`SCS360_EDGE_SUBNET`, `SCS360_EDGE_NGINX_IP` ve `SCS360_EDGE_FRONTEND_IP`
-birlikte ayarlanır. İki vekil adresi aynı yeni alt ağda ve birbirinden farklı olmalıdır.
+`10.244.254.2` ve `10.244.254.3` adreslerini kullanır. Backend'in kendi
+adresi `10.244.254.4` olarak ayrılır. Böylece backend önce başlasa da vekil
+adreslerini almaz. Güven listesine yalnız iki vekil adresi girer. Ağ mevcut
+bir ağla çakışırsa Compose ortamında `SCS360_EDGE_SUBNET`,
+`SCS360_EDGE_NGINX_IP`, `SCS360_EDGE_FRONTEND_IP` ve
+`SCS360_EDGE_BACKEND_IP` birlikte ayarlanır. Üç adres aynı yeni alt ağda ve
+birbirinden farklı olmalıdır.
 
 ## Oracle yayın ön kontrolü
 

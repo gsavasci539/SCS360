@@ -38,9 +38,10 @@ services:
     expose:
       - "5006"
     networks:
-      - default
-      - rate-limit-private
-      - edge-api
+      default: {}
+      rate-limit-private: {}
+      edge-api:
+        ipv4_address: ${SCS360_EDGE_BACKEND_IP:-10.244.254.4}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5006/health', timeout=5)"]
       interval: 30s

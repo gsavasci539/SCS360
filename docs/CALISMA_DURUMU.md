@@ -1775,3 +1775,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - İzole Linux, host Nginx ve Docker köprüsüyle backend'in gördüğü kaynak IP ölçüldü ve yalnız bu IP'ye güvenildi. Başlık değeri değişse de ilk istemcinin Redis bütçesi dolunca 429 döndü. Ayrı istemci kendi bütçesini kullandı.
 - Gerçek loopback SSH, Docker Compose, parola korumalı Redis ve age anahtarı ile `--preflight` için 3 kabul ve 9 ret senaryosu geçti. Backend ve Redis yeniden başlatılmadı, geçiş veya dağıtım yapılmadı. Koşu sonunda yalnız izole ortam kaldırıldı.
 - Saha adımı Oracle backend'inin gördüğü vekil IP'sini ölçmek ve aday imajla `--preflight` çalıştırmak. ADB bağlı cihaz göstermediği için fiziksel A26 kabulü açık. Canlı sunucuya ve kurulu APK'ya erişilmedi.
+
+### 3 Aralık 2026 · LAN test paketi ve Compose adres ayrımı
+
+- Ayrı LAN test ortamının ilk Linux koşusunda backend, Nginx başlamadan onun adresini aldı. Paket Compose'unda backend için üçüncü bir adres açıkça ayrıldı. Yalnız vekil IP'leri güven listesinde. Gerçek Docker Compose provasında backend, frontend ve Nginx sırasıyla başlatıldı ve üç ayrı adres korundu.
+- Boş PostgreSQL, parola korumalı Redis ve yerel TLS sertifikasıyla LAN test paketi geçti. Yalnız HTTPS vekili yayımlandı. Web çerezi ve Android bearer ile giriş, yenileme, çıkış ve oturum ayrımı sınandı. Paket gerçek veri ve sağlayıcı anahtarı içermiyor.
+- Sıradaki iş ARM64 Raspberry Pi üzerinde ayrı LAN kurulumunun HTTPS ve oturum kabulünü tamamlamak. Oracle ve kurulu APK testin dışında.
