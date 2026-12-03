@@ -836,3 +836,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **3 Aralık 2026, Oracle backend portu ve vekil provası.** İzole Linux'ta host Nginx bağlantısı için backend'in gördüğü vekil IP'si ölçüldü. Redis hız sınırı bağımsız istemci bütçelerini korudu. Gerçek SSH ve Compose ile `--preflight` 3 kabul ve 9 ret senaryosunda beklenen sonucu verdi. Oracle saha ön kontrolü ve fiziksel A26 kabulü açık.
 
 - **3 Aralık 2026, LAN test paketi ve Compose adres ayrımı.** Gerçek Compose ile backend'in önce başladığı koşuda backend ve iki vekil ayrı adresleri korudu. İzole Linux'ta yalnız HTTPS portu yayımlandı. Web çerezli ve Android bearer oturumları yerel HTTPS üzerinden geçti. Raspberry Pi ve fiziksel A26 kabulü ayrı.
+
+- **3 Aralık 2026, LAN HTTPS vekili güvenlik denetimi.** Yinelenen API güvenlik başlıkları giderildi. LAN yapılandırıcısının dört testi ve Pi'deki `nginx -t` aday kontrolü geçti. Vekil yalnız açık IPv4 alt ağını kabul edecek biçimde yapılandırıldı.

@@ -51,3 +51,12 @@ birbirinden farklı olmalıdır.
 Desteklenen Uvicorn çalıştırıcıları ASGI kapsamındaki bağlantı adresini korumak
 için `--no-proxy-headers` veya `proxy_headers=False` kullanır. Farklı bir
 çalıştırıcıda da bu ayarı koruyun.
+
+## LAN HTTPS test ortamı
+
+`scripts/render-lan-nginx.py`, frontend Nginx ayarından LAN sürümünü üretir.
+`--lan` değerinde test adresinin bulunduğu gerçek yerel IPv4 ağını kullanın.
+Vekil, bağlantının kaynak adresini bu ağla karşılaştırır ve API'ye sabit
+HTTPS ana makine adresini iletir. Nginx erişim kaydında zaman, istek kimliği,
+yöntem, durum ve süre bulunur. Ham istek verileri ve istemci IP'si
+LAN Nginx kaydında yer almaz.

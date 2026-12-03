@@ -1781,3 +1781,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Ayrı LAN test ortamının ilk Linux koşusunda backend, Nginx başlamadan onun adresini aldı. Paket Compose'unda backend için üçüncü bir adres açıkça ayrıldı. Yalnız vekil IP'leri güven listesinde. Gerçek Docker Compose provasında backend, frontend ve Nginx sırasıyla başlatıldı ve üç ayrı adres korundu.
 - Boş PostgreSQL, parola korumalı Redis ve yerel TLS sertifikasıyla LAN test paketi geçti. Yalnız HTTPS vekili yayımlandı. Web çerezi ve Android bearer ile giriş, yenileme, çıkış ve oturum ayrımı sınandı. Paket gerçek veri ve sağlayıcı anahtarı içermiyor.
 - Sıradaki iş ARM64 Raspberry Pi üzerinde ayrı LAN kurulumunun HTTPS ve oturum kabulünü tamamlamak. Oracle ve kurulu APK testin dışında.
+
+### 3 Aralık 2026 · LAN HTTPS vekili güvenlik denetimi
+
+- LAN ölçümünde API yanıtlarının dört güvenlik başlığını iki kez gönderdiği doğrulandı. Frontend Nginx bu başlıkları tekilleştiriyor ve API önbellek denetimini koruyor.
+- LAN oluşturucusu, bağlantının kaynak adresini açık özel IPv4 ağıyla sınırlıyor. API yönlendirmelerinde sabit HTTPS ana makine adresi kullanılıyor. Gizli dosya yolları engelleniyor. LAN Nginx erişim kayıtları zaman, istek kimliği, yöntem, durum ve süre ile sınırlı.
+- Dört oluşturucu testi ve Pi'de ayrı Nginx konteyneriyle aday yapılandırmanın sözdizimi kontrolü geçti. Backend, veritabanı ve Redis özel ağlarda kaldı. İlk denetimde sağlayıcı bayrakları kapalı ve ilgili anahtar dosyaları 0600 doğrulandı.
