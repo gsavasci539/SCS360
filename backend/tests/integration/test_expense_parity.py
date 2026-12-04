@@ -62,8 +62,6 @@ async def test_selected_branch_paging_and_authorization_match_on_both_apis(finan
         assert len(set(seen)) == 102
         assert (await client.get(path, headers=auth(data["accountant"]), params={"branch_id": str(data["other_branch"].id)})).status_code == 404
         assert (await client.get(path, headers=auth(data["user"]))).status_code == 403
-    async with sessions() as db:
-        db.add(UserBranch(user_id=data["accountant"].id, branch_id=data["branch"].id)); await db.commit()
     for path in ("/api/expenses", "/api/finance/expenses"):
         assert (await client.get(path, headers=auth(data["accountant"]), params={"branch_id": str(second.id)})).status_code == 404
 

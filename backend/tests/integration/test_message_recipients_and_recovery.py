@@ -97,6 +97,9 @@ async def test_unassigned_staff_cannot_enumerate_message_recipients(materials_cl
 async def test_message_receipt_recovers_persisted_send_and_replay_is_idempotent(materials_client):
     client, sessions, fixture = materials_client
     teacher, parent = fixture["teacher"], fixture["user"]
+    async with sessions() as db:
+        db.add(UserBranch(user_id=teacher.id, branch_id=fixture["branch"].id))
+        await db.commit()
     base = "/api/messages"
     request_id = str(uuid4())
     payload = {

@@ -6,7 +6,7 @@ from test_material_files import materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
 
 from app.core.security import create_access_token
-from app.infrastructure.models.models import Branch, ChatConversation, ChatMessage, User
+from app.infrastructure.models.models import Branch, ChatConversation, ChatMessage, User, UserBranch
 
 
 async def test_conversation_list_history_and_read_use_identical_branch_scope(materials_client):
@@ -20,7 +20,7 @@ async def test_conversation_list_history_and_read_use_identical_branch_scope(mat
                        last_name="Organization", organization_id=fixture["other_branch"].organization_id)
         thread = ChatConversation(student_id=fixture["children"][0].id, parent_id=parent.id,
                                  teacher_id=teacher.id, subject_context="Recorded thread")
-        db.add_all([sibling, foreign, thread])
+        db.add_all([sibling, foreign, thread, UserBranch(user_id=teacher.id, branch_id=branch.id)])
         await db.flush()
         db.add_all([
             ChatMessage(id=older, sender_id=parent.id, recipient_id=teacher.id, conversation_id=thread.id,
@@ -58,7 +58,7 @@ async def test_conversation_list_history_and_read_use_identical_branch_scope(mat
         states = dict((await db.execute(select(ChatMessage.id, ChatMessage.is_read))).all())
     assert states == {older: True, current: True, outside_branch: False, outside_org: False, unverifiable: False}
     all_branches = await client.get(thread_url, headers=headers)
-    assert [row["id"] for row in all_branches.json()["data"]] == [str(older), str(current), str(outside_branch)]
+    assert [row["id"] for row in all_branches.json()["data"]] == [str(older), str(current)]
 
 
 async def test_platform_sender_receipt_and_request_id_stay_in_selected_institution(materials_client):

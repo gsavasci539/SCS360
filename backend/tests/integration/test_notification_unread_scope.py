@@ -59,11 +59,14 @@ async def test_unread_counter_and_mark_all_match_the_recipient_institution_and_b
             recipient("assigned", user_id=teacher.id),
             recipient("whole_org", user_id=teacher.id),
         ]
+        guardian_visible = recipient("assigned", parent_id=parent.id)
+        guardian_outside = recipient("another_branch", parent_id=parent.id)
         hidden = [
             recipient("another_branch", user_id=teacher.id),
             recipient("foreign", user_id=teacher.id),
             recipient("assigned", user_id=teacher.id, status=NotificationStatus.PENDING),
-            recipient("assigned", parent_id=parent.id),
+            guardian_visible,
+            guardian_outside,
         ]
         recipient("assigned", user_id=teacher.id, read_at=datetime.now(UTC))
         await db.commit()
@@ -80,3 +83,10 @@ async def test_unread_counter_and_mark_all_match_the_recipient_institution_and_b
             assert (await db.get(NotificationRecipient, row.id)).read_at is not None
         for row in hidden:
             assert (await db.get(NotificationRecipient, row.id)).read_at is None
+
+    guardian_mark = await client.patch(read_url, headers=headers(guardian))
+    assert guardian_mark.status_code == 200
+    assert (await client.get(count_url, headers=headers(guardian))).json()["data"] == {"unread_count": 0}
+    async with sessions() as db:
+        assert (await db.get(NotificationRecipient, guardian_visible.id)).read_at is not None
+        assert (await db.get(NotificationRecipient, guardian_outside.id)).read_at is None

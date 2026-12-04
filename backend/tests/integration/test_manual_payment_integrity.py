@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.dates import school_today
 from app.infrastructure.models.models import (AuditAction, AuditLog, Debt, DebtStatus, DebtType,
-    NotificationJob, Payment, PaymentCheckout, Permission, Receipt, ReceiptStatus, Role, User)
+    NotificationJob, Payment, PaymentCheckout, Permission, Receipt, ReceiptStatus, Role, User, UserBranch)
 from test_finance_compatibility import finance_client, auth  # noqa: F401
 from test_material_files import materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
@@ -180,7 +180,10 @@ async def test_nonce_reuse_by_another_actor_does_not_disclose_or_duplicate_the_o
         role = (await db.execute(select(Role).where(Role.organization_id == data["org"].id, Role.slug == "accountant"))).scalar_one()
         other = User(organization_id=data["org"].id, email="other-cashier@test.invalid", password_hash="unused",
             first_name="Other", last_name="Cashier", roles=[role])
-        db.add(other); await db.commit()
+        db.add(other)
+        await db.flush()
+        db.add(UserBranch(user_id=other.id, branch_id=data["branch"].id))
+        await db.commit()
     denied = await client.post("/api/payments", headers=auth(other), json=body)
     assert denied.status_code == 409 and first.json()["data"]["receipt_id"] not in denied.text, denied.text
     async with sessions() as db:

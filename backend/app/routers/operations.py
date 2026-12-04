@@ -599,14 +599,14 @@ async def webhook_sms_status(payload: dict, webhook_secret: str | None = Header(
     return success_response({"received": True}, "Teslim raporu kaydedildi")
 
 
-def _unread_notification_scope(tenant: TenantContext):
+def _unread_notification_scope(tenant: TenantContext, student_ids: set[UUID] | None):
     from app.core.exceptions import ForbiddenException
     from app.core.tenant_guard import scope_filters
     from app.infrastructure.models.models import NotificationJob, NotificationRecipient, NotificationStatus, Parent
 
     if tenant.is_super_admin or tenant.organization_id is None:
         raise ForbiddenException("Bildirimler için bir kurum seçin")
-    branches, _, _, _ = scope_filters(tenant, None)
+    branches, _, _, _ = scope_filters(tenant, student_ids)
     jobs = select(NotificationJob.id).where(NotificationJob.organization_id == tenant.organization_id,
         NotificationJob.branch_id.is_(None) | NotificationJob.branch_id.in_(branches))
     parents = select(Parent.id).where(Parent.user_id == tenant.user_id,
@@ -627,7 +627,8 @@ async def get_unread_notifications_count(
     from sqlalchemy import func
     from app.infrastructure.models.models import NotificationRecipient
 
-    count = await db.scalar(select(func.count()).select_from(NotificationRecipient).where(*_unread_notification_scope(tenant)))
+    conditions = _unread_notification_scope(tenant, db.info.get("accessible_student_ids"))
+    count = await db.scalar(select(func.count()).select_from(NotificationRecipient).where(*conditions))
     return success_response({"unread_count": count})
 
 
@@ -639,7 +640,8 @@ async def mark_all_notifications_read(
     from sqlalchemy import update
     from app.infrastructure.models.models import NotificationRecipient
 
-    await db.execute(update(NotificationRecipient).where(*_unread_notification_scope(tenant))
+    conditions = _unread_notification_scope(tenant, db.info.get("accessible_student_ids"))
+    await db.execute(update(NotificationRecipient).where(*conditions)
         .values(read_at=datetime.now(UTC)))
     return success_response(message="Bildirimler okundu olarak kaydedildi")
 
