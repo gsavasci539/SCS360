@@ -579,7 +579,10 @@ async def test_real_jwt_role_checks_and_session_boundaries_http(portal_db, monke
             reply = await client.post(teacher_url, headers=teacher, json={"message": "Teacher HTTP reply"})
             assert reply.status_code == 200, reply.text
             parent_inbox = await client.get(f'/api/parent/child/{student_id}/chat/{data["teacher"].id}', headers=parent)
-            assert parent_inbox.status_code == 200 and parent_inbox.json()["data"][-1]["content"] == "Teacher HTTP reply", parent_inbox.text
+            assert parent_inbox.status_code == 200, parent_inbox.text
+            messages = parent_inbox.json()["data"]
+            assert [message["content"] for message in messages] == ["Parent HTTP message", "Teacher HTTP reply"]
+            assert datetime.fromisoformat(messages[0]["sent_at"]) < datetime.fromisoformat(messages[1]["sent_at"])
             conversations = await client.get('/api/messages/conversations', headers=teacher)
             assert conversations.status_code == 200 and len(conversations.json()["data"]) == 1, conversations.text
             admin_reply = await client.post(f'/api/admin/chat/{student_id}?parent_id={data["user"].id}',

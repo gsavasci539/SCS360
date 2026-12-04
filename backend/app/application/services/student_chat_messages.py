@@ -24,10 +24,13 @@ async def lock_student(db, student):
 
 
 def message_data(message, actor_id):
+    sent_at = message.sent_at
+    if sent_at.tzinfo is None:
+        sent_at = sent_at.replace(tzinfo=UTC)
     return {
         "id": str(message.id), "message_id": str(message.id), "sender_id": str(message.sender_id),
         "receiver_id": str(message.recipient_id), "content": message.content, "is_read": message.is_read,
-        "sent_at": message.sent_at.isoformat(), "is_current_user": message.sender_id == actor_id,
+        "sent_at": sent_at.astimezone(UTC).isoformat(), "is_current_user": message.sender_id == actor_id,
         "attachment_name": message.attachment_name, "attachment_sha256": message.attachment_sha256,
     }
 
@@ -51,11 +54,12 @@ async def record(db, student, thread, sender_id, sender_role, content, request_i
         if saved is not None:
             return replay(saved)
 
+    sent_at = datetime.now(UTC)
     message = ChatMessage(id=request_id, organization_id=student.organization_id, branch_id=student.branch_id,
         conversation_id=thread.id, sender_id=sender_id, sender_role=sender_role, recipient_id=recipient_id,
-        class_id=student.class_id, content=content, attachment_name=name, attachment_sha256=digest, is_read=False)
+        class_id=student.class_id, content=content, attachment_name=name, attachment_sha256=digest, sent_at=sent_at, is_read=False)
     db.add(message)
-    thread.last_message, thread.last_message_at = content or name, datetime.now(UTC)
+    thread.last_message, thread.last_message_at = content or name, sent_at
     if is_parent:
         thread.teacher_unread_count = (thread.teacher_unread_count or 0) + 1
     else:
