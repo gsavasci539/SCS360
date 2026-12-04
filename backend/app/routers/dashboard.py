@@ -18,6 +18,12 @@ from app.infrastructure.reports import ReportService
 
 router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
 
+_DASHBOARD_FINANCE = ("finance.read", "finance.view_summary", "dashboard.financial")
+
+
+def _dashboard_scope(repo, model):
+    return repo._branch_filter(repo._org_filter(select(model), model), model)
+
 
 @router.get("/summary")
 async def get_dashboard_summary(
@@ -30,8 +36,11 @@ async def get_dashboard_summary(
     from app.infrastructure.repositories.base import BaseRepository
     from datetime import UTC, time
     repo = BaseRepository(db, tenant)
+    if branch_id is not None:
+        await repo.require_related(branch_id, Branch)
     def scoped(model):
-        return repo._branch_filter(repo._org_filter(select(model), model), model)
+        query = _dashboard_scope(repo, model)
+        return query if branch_id is None else query.where(model.branch_id == branch_id)
     async def count(query):
         return (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
     students = scoped(Student).where(Student.deleted_at.is_(None))
@@ -40,12 +49,6 @@ async def get_dashboard_summary(
     if tenant.branch_ids and not tenant.is_super_admin:
         branches = branches.where(Branch.id.in_(tenant.branch_ids))
     today = school_today()
-    start = datetime.combine(today.replace(day=1), time.min, tzinfo=UTC)
-    end = start.replace(year=start.year + (start.month == 12), month=start.month % 12 + 1)
-    payments = (await db.execute(scoped(Payment).where(Payment.cancelled_at.is_(None),
-        Payment.payment_date >= start, Payment.payment_date < end).with_only_columns(Payment.amount))).all()
-    debts = (await db.execute(scoped(Debt).where(Debt.deleted_at.is_(None), Debt.status != DebtStatus.CANCELLED)
-        .with_only_columns((Debt.amount - Debt.paid_amount).label("remaining_amount"), Debt.due_date))).all()
     attendance = scoped(AttendanceRecord).where(
         AttendanceRecord.attendance_date == today,
         AttendanceRecord.deleted_at.is_(None),
@@ -53,134 +56,89 @@ async def get_dashboard_summary(
     allowed_students = db.info.get("accessible_student_ids")
     if allowed_students is not None:
         attendance = attendance.where(AttendanceRecord.student_id.in_(allowed_students))
-    if branch_id is not None:
-        await repo.require_related(branch_id, Branch)
-        attendance = attendance.where(AttendanceRecord.branch_id == branch_id)
     attendance = attendance.with_only_columns(AttendanceRecord.status, func.count()).group_by(AttendanceRecord.status)
     attendance_counts = dict((await db.execute(attendance)).tuples().all())
     today_by_status = {
         f"{status.value.lower()}_today": attendance_counts.get(status, 0)
         for status in AttendanceStatus
     }
-    return success_response({"total_students": await count(students),
+    summary = {"total_students": await count(students),
         "active_students": await count(students.where(Student.status == StudentStatus.ACTIVE)),
-        "total_branches": await count(branches), "total_classes": await count(classes),
-        **today_by_status, "attendance_total_today": sum(today_by_status.values()),
-        "monthly_payments": float(sum(row.amount for row in payments)),
-        "pending_debt": float(sum(row.remaining_amount for row in debts if row.remaining_amount > 0 and row.due_date >= today)),
-        "overdue_debt": float(sum(row.remaining_amount for row in debts if row.remaining_amount > 0 and row.due_date < today))})
+        "total_branches": await count(branches if branch_id is None else branches.where(Branch.id == branch_id)),
+        "total_classes": await count(classes),
+        **today_by_status, "attendance_total_today": sum(today_by_status.values())}
+    if tenant.has_any_permission(_DASHBOARD_FINANCE):
+        start = datetime.combine(today.replace(day=1), time.min, tzinfo=UTC)
+        end = start.replace(year=start.year + (start.month == 12), month=start.month % 12 + 1)
+        payments = (await db.execute(scoped(Payment).where(Payment.cancelled_at.is_(None),
+            Payment.payment_date >= start, Payment.payment_date < end).with_only_columns(Payment.amount))).all()
+        debts = (await db.execute(scoped(Debt).where(Debt.deleted_at.is_(None), Debt.status != DebtStatus.CANCELLED)
+            .with_only_columns((Debt.amount - Debt.paid_amount).label("remaining_amount"), Debt.due_date))).all()
+        summary.update(
+            monthly_payments=float(sum(row.amount for row in payments)),
+            pending_debt=float(sum(row.remaining_amount for row in debts if row.remaining_amount > 0 and row.due_date >= today)),
+            overdue_debt=float(sum(row.remaining_amount for row in debts if row.remaining_amount > 0 and row.due_date < today)),
+        )
+    return success_response(summary)
 
 
 @router.get("/charts")
 async def get_dashboard_charts(
     db: AsyncSession = Depends(get_db, scope="function"),
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(PermissionChecker("dashboard.read", "dashboard.view")),
 ):
-    """Get dashboard chart data"""
-    
-    from app.repositories import PaymentRepository
-    from app.domain.entities.payment import Payment
-    from sqlalchemy import func, extract, select
-    
-    payment_repo = PaymentRepository()
-    
-    # Get monthly income for last 6 months
-    monthly_income = []
-    months = ["Oca", "Şub", "Mar", "Nis", "May", "Haz"]
-    
-    try:
-        for i, month_name in enumerate(months):
-            # Get actual data from database
-            current_year = datetime.utcnow().year
-            month_num = i + 1
-            
-            result = await db.execute(
-                select(func.sum(Payment.amount))
-                .where(
-                    Payment.organization_id == tenant.organization_id,
-                    extract('year', Payment.payment_date) == current_year,
-                    extract('month', Payment.payment_date) == month_num,
-                    Payment.status == "completed"
-                )
-            )
-            amount = result.scalar() or 0
-            
-            monthly_income.append({
-                "month": month_name,
-                "amount": float(amount)
-            })
-    except:
-        # Fallback to empty data if query fails
-        monthly_income = [{"month": month_name, "amount": 0} for month_name in months]
-    
-    return success_response({
-        "monthly_income": monthly_income
-    })
+    if not tenant.has_any_permission(_DASHBOARD_FINANCE):
+        return success_response({"monthly_income": []})
+
+    from sqlalchemy import extract, func
+    from app.infrastructure.models.models import Payment
+    from app.infrastructure.repositories.base import BaseRepository
+
+    today = school_today()
+    month_index = today.year * 12 + today.month - 1
+    first_year, first_month = divmod(month_index - 5, 12)
+    end_year, end_month = divmod(month_index + 1, 12)
+    year = extract("year", Payment.payment_date)
+    month = extract("month", Payment.payment_date)
+    query = _dashboard_scope(BaseRepository(db, tenant), Payment).where(
+        Payment.cancelled_at.is_(None),
+        Payment.payment_date >= datetime(first_year, first_month + 1, 1, tzinfo=UTC),
+        Payment.payment_date < datetime(end_year, end_month + 1, 1, tzinfo=UTC),
+    ).with_only_columns(year, month, func.sum(Payment.amount)).group_by(year, month)
+    totals = {(yr, mo): float(amount) for yr, mo, amount in (await db.execute(query)).all()}
+    names = ("Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara")
+    result = []
+    for index in range(month_index - 5, month_index + 1):
+        yr, mo = divmod(index, 12)
+        result.append({"month": names[mo], "amount": totals.get((yr, mo + 1), 0.0)})
+    return success_response({"monthly_income": result})
 
 
 @router.get("/overview")
 async def get_dashboard_overview(
     db: AsyncSession = Depends(get_db, scope="function"),
-    tenant: TenantContext = Depends(get_tenant_context),
+    tenant: TenantContext = Depends(PermissionChecker("dashboard.read", "dashboard.view")),
 ):
-    """Get dashboard overview statistics"""
-    
-    from app.repositories import (
-        StudentRepository,
-        ClassRepository,
-        DebtRepository,
-        PaymentRepository,
-        AttendanceRepository
-    )
-    
-    student_repo = StudentRepository()
-    class_repo = ClassRepository()
-    debt_repo = DebtRepository()
-    payment_repo = PaymentRepository()
-    attendance_repo = AttendanceRepository()
-    
-    # Get counts
-    total_students = await student_repo.count(db, {"organization_id": tenant.organization_id})
-    total_classes = await class_repo.count(db, {"organization_id": tenant.organization_id})
-    
-    # Get financial summary
-    try:
-        debts = await debt_repo.get_by_organization(db, tenant.organization_id)
-        total_debt = sum(d.remaining_amount for d in debts if d.remaining_amount > 0)
-    except:
-        total_debt = 0
-    
-    try:
-        payments = await payment_repo.get_by_organization(db, tenant.organization_id)
-        total_payments = sum(p.amount for p in payments if p.status == "completed")
-    except:
-        total_payments = 0
-    
-    # Get today's attendance
-    today = school_today()
-    present_today = 0
-    absent_today = 0
-    try:
-        for cls in await class_repo.get_active_classes(db, tenant.organization_id):
-            class_attendance = await attendance_repo.get_by_class_and_date(
-                db, cls.id, datetime(today.year, today.month, today.day)
-            )
-            present_today += len([a for a in class_attendance if a.status == "present"])
-            absent_today += len([a for a in class_attendance if a.status == "absent"])
-    except:
-        pass
-    
-    attendance_rate = round(present_today / (present_today + absent_today) * 100, 1) if (present_today + absent_today) > 0 else 0
-    
-    return success_response({
-        "total_students": total_students,
-        "total_classes": total_classes,
-        "total_debt": float(total_debt),
-        "total_payments": float(total_payments),
-        "present_today": present_today,
-        "absent_today": absent_today,
-        "attendance_rate": attendance_rate
-    })
+    summary = (await get_dashboard_summary(branch_id=None, db=db, tenant=tenant))["data"]
+    marked = summary["present_today"] + summary["absent_today"]
+    summary["attendance_rate"] = round(summary["present_today"] / marked * 100, 1) if marked else 0
+
+    if tenant.has_any_permission(_DASHBOARD_FINANCE):
+        from sqlalchemy import func
+        from app.infrastructure.models.models import Debt, DebtStatus, Payment
+        from app.infrastructure.repositories.base import BaseRepository
+
+        repo = BaseRepository(db, tenant)
+        debt = Debt.amount - Debt.paid_amount
+        dues = _dashboard_scope(repo, Debt).where(
+            Debt.deleted_at.is_(None), Debt.status != DebtStatus.CANCELLED, debt > 0
+        ).with_only_columns(func.sum(debt))
+        payments = _dashboard_scope(repo, Payment).where(
+            Payment.cancelled_at.is_(None)
+        ).with_only_columns(func.sum(Payment.amount))
+        summary["total_debt"] = float(await db.scalar(dues) or 0)
+        summary["total_payments"] = float(await db.scalar(payments) or 0)
+    return success_response(summary)
 
 
 @router.get("/recent-activity")

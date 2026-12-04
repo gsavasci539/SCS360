@@ -37,6 +37,7 @@ export function DashboardPage() {
 function ManagementDashboard() {
   const [summary, setSummary] = useState<Summary>({}); const [chart, setChart] = useState(fallbackChart); const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [aiInsights, setAiInsights] = useState<any>(null);
   const can = useAuthStore((state) => state.can);
+  const canReadFinance = can("finance.read") || can("finance.view_summary") || can("dashboard.financial");
   
   const [activeTab, setActiveTab] = useState("overview");
 
@@ -185,13 +186,13 @@ function ManagementDashboard() {
                 change="Bu dönem" 
                 meta={`${summary.total_students ?? 0} toplam kayıt`} 
               />
-              <StatCard 
+              {canReadFinance && summary.monthly_payments != null && <StatCard
                 icon={<WalletCards size={19} />} 
                 label="Bu ay tahsilat" 
                 value={money(summary.monthly_payments)} 
                 meta="Onaylanmış ödemeler" 
                 color="blue" 
-              />
+              />}
               <StatCard 
                 icon={<CalendarCheck2 size={19} />} 
                 label="Bugün devamsız" 
@@ -199,16 +200,16 @@ function ManagementDashboard() {
                 meta="Yoklama kayıtlarına göre" 
                 color="orange" 
               />
-              <StatCard 
+              {canReadFinance && summary.overdue_debt != null && <StatCard
                 icon={<CreditCard size={19} />} 
                 label="Geciken borç" 
                 value={money(summary.overdue_debt)} 
                 meta={`${money(summary.pending_debt)} toplam bekleyen`} 
                 color="red" 
-              />
+              />}
             </div>
             <div className="grid dashboard-grid">
-              <section className="card">
+              {canReadFinance && chart.length > 0 && <section className="card">
                 <div className="card-head">
                   <div>
                     <h2>Aylık tahsilat akışı</h2>
@@ -233,7 +234,7 @@ function ManagementDashboard() {
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
-              </section>
+              </section>}
               <section className="card">
                 <div className="card-head">
                   <div>
@@ -243,7 +244,7 @@ function ManagementDashboard() {
                 </div>
                 <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>
                   <Quick to="/attendance" icon={<CalendarCheck2 size={24} />} title="Yoklama Al" caption="Günlük yoklama kaydı" />
-                  <Quick to="/finance/payments" icon={<WalletCards size={24} />} title="Ödemeler" caption="Tahsilat ve borç yönetimi" />
+                  {can("finance.read") && <Quick to="/finance/payments" icon={<WalletCards size={24} />} title="Ödemeler" caption="Tahsilat ve borç yönetimi" />}
                   <Quick to="/announcements" icon={<Bell size={24} />} title="Duyurular" caption="Okul duyuruları ve bildirimler" />
                   <Quick to="/reports" icon={<ReceiptText size={24} />} title="Raporlar" caption="Detaylı analiz ve istatistikler" />
                 </div>
