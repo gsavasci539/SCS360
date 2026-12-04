@@ -6,7 +6,9 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.core.exceptions import ConflictException, ForbiddenException
+from app.application.services.homework_service import class_scope
+from app.core.exceptions import ConflictException, ForbiddenException, NotFoundException
+from app.core.student_access import uses_relationship_scope
 from app.infrastructure.models.models import (
     AttendanceRecord,
     AuditAction,
@@ -34,7 +36,17 @@ def version(row):
 
 async def save(db, tenant, body):
     repo = BaseRepository(db, tenant)
-    classroom = await repo.require_related(body.class_id, ClassRoom)
+    if not tenant.branch_ids and tenant.has_teacher_role and uses_relationship_scope(tenant):
+        # Legacy teaching roles can use their explicit class assignment without
+        # inheriting access to the other classes in that branch.
+        allowed_classes = class_scope(db, tenant)
+        classroom = await db.scalar(select(ClassRoom).where(
+            ClassRoom.id == body.class_id, ClassRoom.id.in_(allowed_classes), ClassRoom.deleted_at.is_(None),
+        ))
+        if classroom is None:
+            raise NotFoundException()
+    else:
+        classroom = await repo.require_related(body.class_id, ClassRoom)
     table = ClassRoom.__table__
     await db.execute(table.update().where(table.c.id == classroom.id).values(updated_at=table.c.updated_at))
     digest = hashlib.sha256(json.dumps(body.model_dump(mode="json", exclude={"request_id"}),

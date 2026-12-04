@@ -385,7 +385,9 @@ def test_public_nginx_rejects_unknown_host_headers():
     config = (repo_root / "nginx" / "default.conf").read_text(encoding="utf-8")
 
     assert "listen 80 default_server;" in config
-    assert "server_name _;\n    return 444;" in config
+    default_server = config.split("listen 80 default_server;", 1)[1].split("}", 1)[0]
+    assert "server_name _;" in default_server
+    assert "return 444;" in default_server
     assert "server_name scs360.com.tr scs.bytebridge.com.tr;" in config
 
 

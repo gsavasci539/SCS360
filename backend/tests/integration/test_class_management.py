@@ -13,6 +13,7 @@ from app.infrastructure.models.models import (
     RolePermission,
     Student,
     User,
+    UserBranch,
     UserStatus,
 )
 
@@ -23,7 +24,10 @@ async def editor(sessions, data, codes):
         permissions = [existing.get(code) or Permission(code=code, name=code, module=code.split(".")[0]) for code in codes]
         role = Role(organization_id=data["org"].id, slug="staff", name="Registration", permissions=permissions)
         actor = User(organization_id=data["org"].id, email="class-editor@test.invalid", first_name="Editor", last_name="Test", password_hash="unused", roles=[role])
-        db.add(actor); await db.commit()
+        db.add(actor)
+        await db.flush()
+        db.add(UserBranch(user_id=actor.id, branch_id=data["branch"].id))
+        await db.commit()
     return actor
 
 
@@ -49,6 +53,7 @@ async def test_class_teacher_and_active_fields_persist_and_teacher_portal_reads_
         db.add(permission)
         await db.flush()
         db.add(RolePermission(role_id=teacher_role.id, permission_id=permission.id))
+        db.add(UserBranch(user_id=data["teacher"].id, branch_id=data["branch"].id))
         await db.commit()
     portal = await client.get("/api/teacher/my-classes", headers=headers(data["teacher"]))
     assert portal.status_code == 200 and record["id"] in {row["id"] for row in portal.json()["data"]}, portal.text

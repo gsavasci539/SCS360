@@ -9,7 +9,7 @@ from test_material_files import materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
 from app.core.security import create_access_token
 from app.infrastructure.models.models import (Branch, Debt, DebtStatus, DebtType, NotificationJob, NotificationStatus,
-    Parent, PaymentMethod, Permission, Role, User, Payment, Receipt, ReceiptStatus)
+    Parent, PaymentMethod, Permission, Role, User, UserBranch, Payment, Receipt, ReceiptStatus)
 
 
 def auth(user):
@@ -25,6 +25,8 @@ async def finance_client(materials_client):
         user = User(first_name="Accountant", last_name="Test", email="accountant@test.invalid", password_hash="unused",
             organization_id=data["org"].id, roles=[role])
         db.add(user)
+        await db.flush()
+        db.add(UserBranch(user_id=user.id, branch_id=data["branch"].id))
         parent = (await db.execute(select(Parent).where(Parent.user_id == data["user"].id))).scalar_one()
         parent.email = "parent@test.invalid"
         await db.commit()
@@ -64,7 +66,8 @@ async def test_legacy_collection_pdf_and_delete_use_the_canonical_ledger(finance
     pdf_path = f"/api/payments/finances/payments/{payment_id}/receipt-pdf"
     pdf = await client.get(pdf_path, headers=auth(data["accountant"]))
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF-")
-    assert pdf.headers["content-type"] == "application/pdf" and pdf.headers["cache-control"] == "no-store, max-age=0"
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert {"private", "no-store"} <= {item.strip() for item in pdf.headers["cache-control"].split(",")}
     assert (await client.put(f"/api/payments/{payment_id}", headers=auth(data["accountant"]), json={"amount": "12.00"})).status_code == 422
     updated = await client.put(f"/api/payments/{payment_id}", headers=auth(data["accountant"]), json={"notes": "Muhasebe notu"})
     assert updated.status_code == 200, updated.text

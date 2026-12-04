@@ -179,7 +179,7 @@ async def create_daily_report(report: ReportCreate, db: AsyncSession = Depends(g
 async def create_bulk_daily_reports(body: BulkReportCreate, db: AsyncSession = Depends(get_db, scope="function"),
     tenant: TenantContext = Depends(PermissionChecker("daily_reports.write", "academic.write"))):
     from app.application.services.homework_service import class_scope
-    if (await db.execute(class_scope(tenant).where(ClassRoom.id == body.class_id))).scalar_one_or_none() is None:
+    if await db.scalar(class_scope(db, tenant).where(ClassRoom.id == body.class_id, ClassRoom.deleted_at.is_(None))) is None:
         raise ValidationException("Bu sınıfa rapor yazma yetkiniz yok")
     records = body.reports
     if records is None:

@@ -99,6 +99,9 @@ async def test_daily_report_bulk_create_preserves_order_and_rolls_back_on_confli
     response = await client.post(f"{path}/bulk", headers=authorization, json=batch)
     assert response.status_code == 200, response.text
     assert [row["student_id"] for row in response.json()["data"]] == [higher, lower]
+    outside_class = await client.post(f"{path}/bulk", headers=authorization,
+        json={**batch, "class_id": str(data["other_class"].id)})
+    assert outside_class.status_code == 422
 
     conflict_date = "2026-11-16"
     existing = await client.post(path, headers=authorization, json={"student_id": higher, "date": conflict_date})

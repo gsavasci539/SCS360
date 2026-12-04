@@ -117,8 +117,9 @@ async def test_document_freeze_includes_hidden_branch_decisions_and_root_authors
     client, sessions, data = materials_client
     manager, doc, payload = await setup(client, sessions, data)
     async with sessions() as db:
-        actor = (await db.execute(select(User).options(selectinload(User.branches)).where(User.id == manager.id))).scalar_one()
+        actor = (await db.execute(select(User).options(selectinload(User.branches), selectinload(User.roles)).where(User.id == manager.id))).scalar_one()
         actor.branches = [data["branch"]]
+        actor.roles[0].slug = "branch_manager"
         root = User(email="root@consent.invalid", password_hash="unchanged", first_name="Root", last_name="Owner", is_super_admin=True)
         branch = Branch(organization_id=data["org"].id, name="Hidden branch")
         db.add_all([root, branch]); await db.flush()
