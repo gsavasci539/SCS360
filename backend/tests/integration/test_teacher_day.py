@@ -66,7 +66,8 @@ async def test_partial_class_work_stays_pending_until_each_active_student_has_re
             db.add(DailyDevelopmentReport(student_id=student.id, class_id=student.class_id, date=today, recorded_by=data["teacher"].id))
         await db.commit()
     classes = await client.get("/api/teacher/my-classes", headers=auth(data["teacher"]))
-    assert classes.status_code == 200 and classes.json()["data"][0]["student_count"] == 2
+    assert classes.status_code == 200, classes.text
+    assert [(row["id"], row["student_count"]) for row in classes.json()["data"]] == [(str(data["classroom"].id), 2)]
     medicines = await client.get("/api/teacher/medicine-requests", headers=auth(data["teacher"]))
     assert medicines.status_code == 200, medicines.text
     assert len(medicines.json()["data"]) == 1 and medicines.json()["data"][0]["medicine_name"] == "Test talimatı"
@@ -117,7 +118,8 @@ async def test_lesson_assigned_teacher_has_matching_class_student_parent_and_hom
         await db.commit()
     headers = auth(subject_teacher)
     classes = await client.get("/api/teacher/my-classes", headers=headers)
-    assert classes.status_code == 200 and classes.json()["data"][0]["id"] == str(data["classroom"].id)
+    assert classes.status_code == 200, classes.text
+    assert [row["id"] for row in classes.json()["data"]] == [str(data["classroom"].id)]
     students = await client.get(f'/api/teacher/class/{data["classroom"].id}/students', headers=headers)
     assert students.status_code == 200 and len(students.json()["data"]) == 2
     assert (await client.get(f'/api/students/{data["stranger"].id}', headers=headers)).status_code == 404

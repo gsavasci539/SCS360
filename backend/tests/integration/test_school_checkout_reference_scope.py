@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 
-from app.infrastructure.models.models import Debt, DebtType, Payment, Permission, Role, User
+from app.infrastructure.models.models import Debt, DebtType, Payment, Permission, Role, User, UserBranch, UserRole
 from test_school_checkout_durability import school_checkout_client, payment, start, callback  # noqa: F401
 from test_school_payment_merchants import merchant_client, body as merchant_body, configure  # noqa: F401
 from test_material_files import materials_client, headers  # noqa: F401
@@ -19,8 +19,9 @@ async def test_provider_reference_is_unique_per_stable_merchant_not_across_schoo
         permission = (await db.execute(select(Permission).where(Permission.code == "finance.write"))).scalar_one()
         owner = await db.get(User, data["other_owner"].id)
         role = Role(name="Other school finance", slug="other_school_finance", organization_id=owner.organization_id, permissions=[permission])
-        from app.infrastructure.models.models import UserRole
-        db.add(role); await db.flush(); db.add(UserRole(user_id=owner.id, role_id=role.id))
+        db.add(role)
+        await db.flush()
+        db.add_all([UserRole(user_id=owner.id, role_id=role.id), UserBranch(user_id=owner.id, branch_id=data["other_branch"].id)])
         debt = Debt(organization_id=owner.organization_id, branch_id=data["other_branch"].id, student_id=data["stranger"].id,
             debt_type=DebtType.EDUCATION, amount=100, paid_amount=0, due_date=date(2026, 11, 5))
         db.add(debt); await db.commit()

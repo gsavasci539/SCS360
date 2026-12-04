@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from app.application.services.online_payment_service import IyzicoGateway
 from app.core.exceptions import AppException
 from app.infrastructure.models.models import (AuditAction, AuditLog, Debt, DebtType, NotificationJob, Parent,
-    Payment, PaymentCheckout, Permission, Receipt, Role, StudentParent, User)
+    Payment, PaymentCheckout, Permission, Receipt, Role, StudentParent, User, UserBranch)
 from test_school_payment_merchants import merchant_client, body as merchant_body, configure  # noqa: F401
 from test_material_files import materials_client, headers  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
@@ -166,9 +166,16 @@ async def test_other_guardian_cannot_read_or_resume_and_finance_read_is_metadata
     for action in ("resume", "refresh"):
         assert (await client.post(f"/api/parent/payments/checkouts/{identifier}/{action}", headers=headers(other))).status_code == 403
         assert (await client.post(f"/api/payments/iyzico/checkouts/{identifier}/{action}", headers=headers(reader))).status_code == 403
+    assert (await client.get(f"/api/payments/iyzico/checkouts/{identifier}", headers=headers(reader))).status_code == 404
+    async with sessions() as db:
+        db.add(UserBranch(user_id=reader.id, branch_id=data["branch"].id))
+        await db.commit()
     metadata = await client.get(f"/api/payments/iyzico/checkouts/{identifier}", headers=headers(reader))
     assert metadata.status_code == 200 and not metadata.json()["data"]["can_resume"] and not metadata.json()["data"]["can_refresh"], metadata.text
     assert "school-token-" not in metadata.text
+    assert "checkout_url" not in metadata.json()["data"]
+    for action in ("resume", "refresh"):
+        assert (await client.post(f"/api/payments/iyzico/checkouts/{identifier}/{action}", headers=headers(reader))).status_code == 403
     resume = await client.post(f"/api/payments/iyzico/checkouts/{identifier}/resume", headers=headers(data["finance"]))
     assert resume.status_code == 200 and resume.json()["data"]["can_resume"] is True, resume.text
 

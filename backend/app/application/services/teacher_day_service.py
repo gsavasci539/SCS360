@@ -24,10 +24,10 @@ from app.infrastructure.models.models import (
 )
 
 
-def assigned_classrooms(tenant):
+def assigned_classrooms(db, tenant):
     if tenant.organization_id is None:
         raise ForbiddenException("Önce kurum çalışma alanını seçin")
-    branches, _, _, _ = scope_filters(tenant, None)
+    branches, _, _, _ = scope_filters(tenant, db.info.get("accessible_student_ids"))
     return teacher_classes_query(tenant.user_id).where(
         ClassRoom.organization_id == tenant.organization_id,
         ClassRoom.branch_id.in_(branches),
@@ -44,7 +44,7 @@ def active_students_in(class_ids):
 
 async def dashboard_summary(db, tenant):
     today = school_today()
-    classrooms = assigned_classrooms(tenant).where(ClassRoom.is_active.is_(True)).with_only_columns(ClassRoom.id)
+    classrooms = assigned_classrooms(db, tenant).where(ClassRoom.is_active.is_(True)).with_only_columns(ClassRoom.id)
     branches, _, _, _ = scope_filters(tenant, None)
     classroom_assignment = classrooms.where(
         ClassRoom.id == Student.class_id, ClassRoom.branch_id == Student.branch_id,
@@ -84,7 +84,7 @@ async def dashboard_summary(db, tenant):
 
 
 async def classes(db, tenant):
-    rows = (await db.execute(assigned_classrooms(tenant).order_by(ClassRoom.name, ClassRoom.id))).scalars().all()
+    rows = (await db.execute(assigned_classrooms(db, tenant).order_by(ClassRoom.name, ClassRoom.id))).scalars().all()
     if not rows:
         return []
     counts = dict((await db.execute(active_students_in([row.id for row in rows])
@@ -126,7 +126,7 @@ async def pending_tasks(db, tenant):
 
 async def today_schedule(db, tenant):
     today = school_today()
-    classrooms = {row.id: row for row in (await db.execute(assigned_classrooms(tenant))).scalars()}
+    classrooms = {row.id: row for row in (await db.execute(assigned_classrooms(db, tenant))).scalars()}
     if not classrooms:
         return []
     saved = (await db.execute(select(OperationalRecord).where(OperationalRecord.kind == "CLASS_SCHEDULE",
