@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.schemas.common import AppointmentStatusUpdate
 
 from app.core.database import get_db
+from app.core.dates import school_day_bounds
 from app.core.dependencies import get_current_user, get_tenant_context
 from app.core.permissions import PermissionChecker
 from app.core.responses import success_response, paginate
@@ -66,7 +67,7 @@ def slot_record(slot: TimeSlot) -> dict:
 
 
 def require_slot_manager(tenant: TenantContext, teacher_id: UUID) -> None:
-    if not tenant.is_super_admin and ("teacher" not in tenant.role_slugs or teacher_id != tenant.user_id):
+    if not tenant.is_super_admin and (not tenant.has_teacher_role or teacher_id != tenant.user_id):
         raise HTTPException(status_code=403, detail="Öğretmen yalnızca kendi saatlerini yönetebilir")
 
 
@@ -193,28 +194,17 @@ async def get_teacher_available_slots(
     tenant: TenantContext = Depends(PermissionChecker("appointments.read"))
 ):
     """Get available time slots for a teacher on a specific date"""
-    from app.infrastructure.models.models import Appointment, TimeSlot
-    from app.infrastructure.repositories.base import BaseRepository
-    from app.infrastructure.models.models import User as UserModel
-    await BaseRepository(db, tenant).get_by_id(teacher_id, UserModel)
+    from app.application.services import appointment_service
+    from app.infrastructure.models.models import Appointment
+    teacher = await appointment_service.availability_teacher(db, tenant, teacher_id)
     
     # Get existing appointments for this teacher on this date
     school_zone = ZoneInfo("Europe/Istanbul")
-    start_of_day = datetime.combine(date, time.min, school_zone).astimezone(UTC)
-    end_of_day = datetime.combine(date, time.max, school_zone).astimezone(UTC)
+    start_of_day, end_of_day = school_day_bounds(date)
     
-    appointment_result = await db.execute(
-        select(Appointment).where(
-            and_(
-                Appointment.teacher_id == teacher_id,
-                Appointment.deleted_at.is_(None),
-                Appointment.slot_datetime >= start_of_day,
-                Appointment.slot_datetime <= end_of_day,
-                Appointment.status.in_(["PENDING", "APPROVED", "CONFIRMED"])
-            )
-        )
-    )
-    appointments = appointment_result.scalars().all()
+    booking_status = Appointment.__table__.c.status
+    query = appointment_service.teacher_bookings(teacher, start_of_day, end_of_day)
+    bookings = (await db.execute(query.where(booking_status.in_(["PENDING", "APPROVED", "CONFIRMED"])))).all()
     
     # Get predefined time slots
     slot_result = await db.execute(
@@ -236,12 +226,12 @@ async def get_teacher_available_slots(
         
         # Check if this slot conflicts with any appointment
         is_booked = False
-        for appointment in appointments:
-            appointment_start = appointment.slot_datetime
+        for booked_at, duration in bookings:
+            appointment_start = booked_at
             if appointment_start.tzinfo is None:
                 appointment_start = appointment_start.replace(tzinfo=UTC)
             appointment_start = appointment_start.astimezone(school_zone)
-            appointment_end = appointment_start + timedelta(minutes=appointment.duration_minutes)
+            appointment_end = appointment_start + timedelta(minutes=duration)
             
             # Check for overlap
             if not (appointment_end <= slot_start or appointment_start >= slot_end):

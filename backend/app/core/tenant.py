@@ -28,6 +28,7 @@ PERMISSION_ALIASES: dict[str, str] = {
 }
 
 INSTITUTION_ADMIN_ROLE_SLUGS = frozenset({"org_admin", "admin", "administrator", "school_admin", "manager", "principal"})
+TEACHER_ROLE_SLUGS = frozenset({"teacher", "teacher1", "teacher2", "teacher3"})
 
 
 def effective_roles(user):
@@ -51,7 +52,7 @@ class TenantContext:
 
     @property
     def has_teacher_role(self) -> bool:
-        return bool(self.role_slugs & {"teacher", "teacher1", "teacher2", "teacher3"})
+        return bool(self.role_slugs & TEACHER_ROLE_SLUGS)
 
     @property
     def is_organization_owner(self) -> bool:
