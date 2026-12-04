@@ -142,75 +142,53 @@ async def get_dashboard_overview(
 
 
 @router.get("/recent-activity")
-@require_permission("dashboard.view")
 async def get_recent_activity(
     limit: int = Query(10, ge=1, le=50),
     db: AsyncSession = Depends(get_db, scope="function"),
-    current_user: User = Depends(get_current_user)
+    tenant: TenantContext = Depends(PermissionChecker("dashboard.read", "dashboard.view")),
 ):
-    """Get recent activity"""
-    
-    from sqlalchemy import select, desc
-    from app.domain.entities.audit_log import AuditLog
-    
-    result = await db.execute(
-        select(AuditLog)
-        .where(AuditLog.organization_id == current_user.organization_id)
-        .order_by(desc(AuditLog.created_at))
-        .limit(limit)
-    )
-    activities = result.scalars().all()
-    
-    return success_response(activities)
+    from app.infrastructure.models.models import AuditLog
+    from app.infrastructure.repositories.base import BaseRepository
+
+    if not tenant.has_permission("audit.read"):
+        raise HTTPException(status_code=403, detail="Denetim kaydı okuma yetkisi gerekli")
+    query = _dashboard_scope(BaseRepository(db, tenant), AuditLog)
+    if not tenant.has_institution_wide_branch_access:
+        query = query.where(AuditLog.branch_id.in_(tenant.branch_ids))
+    query = query.with_only_columns(
+        AuditLog.id, AuditLog.action, AuditLog.entity_type, AuditLog.branch_id, AuditLog.created_at
+    ).order_by(AuditLog.created_at.desc(), AuditLog.id).limit(limit)
+    return success_response([dict(row) for row in (await db.execute(query)).mappings()])
 
 
 @router.get("/upcoming-events")
-@require_permission("dashboard.view")
 async def get_upcoming_events(
     limit: int = Query(5, ge=1, le=20),
     db: AsyncSession = Depends(get_db, scope="function"),
-    current_user: User = Depends(get_current_user)
+    tenant: TenantContext = Depends(PermissionChecker("dashboard.read", "dashboard.view")),
 ):
-    """Get upcoming events (announcements, payment due dates, etc.)"""
-    
-    from sqlalchemy import select, and_
-    from app.domain.entities.announcement import Announcement
-    from app.domain.entities.debt import Debt
-    
-    # Get upcoming announcements
-    result = await db.execute(
-        select(Announcement)
-        .where(
-            and_(
-                Announcement.organization_id == current_user.organization_id,
-                Announcement.status == "SCHEDULED",
-                Announcement.scheduled_at >= datetime.utcnow()
-            )
-        )
-        .order_by(Announcement.scheduled_at)
-        .limit(limit)
-    )
-    announcements = result.scalars().all()
-    
-    # Get overdue debts
-    result = await db.execute(
-        select(Debt)
-        .where(
-            and_(
-                Debt.organization_id == current_user.organization_id,
-                Debt.due_date >= datetime.utcnow(),
-                Debt.amount > Debt.paid_amount
-            )
-        )
-        .order_by(Debt.due_date)
-        .limit(limit)
-    )
-    upcoming_payments = result.scalars().all()
-    
-    return success_response({
-        "announcements": announcements,
-        "upcoming_payments": upcoming_payments
-    })
+    from app.infrastructure.models.models import Announcement, AnnouncementStatus, Debt, DebtStatus
+    from app.infrastructure.repositories.base import BaseRepository
+
+    repo = BaseRepository(db, tenant)
+    data = {"announcements": [], "upcoming_payments": []}
+    if tenant.has_any_permission(("announcement.read", "announcements.read")):
+        announcements = _dashboard_scope(repo, Announcement).where(
+            Announcement.deleted_at.is_(None),
+            Announcement.status == AnnouncementStatus.SCHEDULED,
+            Announcement.scheduled_at >= datetime.now(UTC),
+        ).order_by(Announcement.scheduled_at, Announcement.id).limit(limit)
+        data["announcements"] = (await db.scalars(announcements)).all()
+
+    if tenant.has_any_permission(_DASHBOARD_FINANCE):
+        debts = _dashboard_scope(repo, Debt).where(
+            Debt.deleted_at.is_(None), Debt.status != DebtStatus.CANCELLED,
+            Debt.due_date >= school_today(), Debt.amount > Debt.paid_amount,
+        ).with_only_columns(
+            Debt.id, Debt.student_id, Debt.branch_id, Debt.debt_type, Debt.due_date, Debt.amount, Debt.paid_amount, Debt.status
+        ).order_by(Debt.due_date, Debt.id).limit(limit)
+        data["upcoming_payments"] = [dict(row) for row in (await db.execute(debts)).mappings()]
+    return success_response(data)
 
 
 @router.get("/financial-summary")

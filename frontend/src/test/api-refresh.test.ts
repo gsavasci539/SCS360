@@ -115,7 +115,7 @@ it("rol adı tek başına yazma yetkisi vermez", () => {
   expect(hasPermission(user, "canteen.write")).toBe(true);
 });
 
-it("401 yenilemesi sırasında kurum değişse bile başlayan istek ilk kurumda kalır", async () => {
+it("401 yenilemesi sırasında kurum değiştiğinde önceki istek tekrar gönderilmez", async () => {
   const root = { ...user, is_super_admin: true };
   useAuthStore.getState().setSession({ access_token: "old", refresh_token: "refresh", token_type: "bearer", user: root });
   usePlatformWorkspace.getState().select({ id: "school-a", name: "A", operatorId: root.id });
@@ -130,10 +130,24 @@ it("401 yenilemesi sırasında kurum değişse bile başlayan istek ilk kurumda 
     if (config.headers.Authorization !== "Bearer new") { response.status = 401; throw new AxiosError("Expired", "ERR_BAD_REQUEST", config, undefined, response); }
     return response;
   };
-  await api.get("/students", { adapter }); await api.get("/students", { adapter });
-  expect(schools).toEqual(["school-a", "school-a", "school-b"]);
+  await expect(api.get("/students", { adapter })).rejects.toMatchObject({ code: "ERR_CANCELED" });
+  await api.get("/students", { adapter });
+  expect(schools).toEqual(["school-a", "school-b"]);
   const control: unknown[] = []; await api.get("/platform/plans", { adapter: async (config) => { control.push(config.headers.get("X-SCS360-Organization-Id")); return { config, status: 200, statusText: "OK", headers: {}, data: {} }; } });
   expect(control).toEqual([undefined]);
+});
+
+it("kuruma dönülse bile önceki seçimin gecikmiş yanıtını kullanmaz", async () => {
+  const root = { ...user, is_super_admin: true };
+  useAuthStore.getState().setCookieSession(root, "csrf");
+  const first = { id: "school-a", name: "A", operatorId: root.id };
+  usePlatformWorkspace.getState().select(first);
+  const adapter: AxiosAdapter = async (config) => {
+    usePlatformWorkspace.getState().select({ id: "school-b", name: "B", operatorId: root.id });
+    usePlatformWorkspace.getState().select(first);
+    return { config, status: 200, statusText: "OK", headers: {}, data: {} };
+  };
+  await expect(api.get("/students", { adapter })).rejects.toMatchObject({ code: "ERR_CANCELED" });
 });
 
 it("eski token ile gelen üyelik engelini oturuma yansıtır ve token yenilemeye çalışmaz", async () => {

@@ -8,9 +8,19 @@ function initial(): PlatformWorkspace | null {
     return value && ["id", "name", "operatorId"].every((field) => typeof value[field] === "string" && value[field]) ? value : null;
   } catch { return null; }
 }
-export const usePlatformWorkspace = create<{ workspace: PlatformWorkspace | null; select: (value: PlatformWorkspace | null) => void }>((set) => ({
+export const usePlatformWorkspace = create<{ workspace: PlatformWorkspace | null; selectionVersion: number; select: (value: PlatformWorkspace | null) => void }>((set) => ({
   workspace: initial(),
-  select: (workspace) => { try { if (workspace) sessionStorage.setItem(key, JSON.stringify(workspace)); else sessionStorage.removeItem(key); } catch { /* In-memory mode remains available. */ } set({ workspace }); },
+  selectionVersion: 0,
+  select: (workspace) => {
+    try {
+      if (workspace) sessionStorage.setItem(key, JSON.stringify(workspace));
+      else sessionStorage.removeItem(key);
+    } catch { /* In-memory mode remains available. */ }
+    set((state) => {
+      const changed = state.workspace?.id !== workspace?.id || state.workspace?.operatorId !== workspace?.operatorId;
+      return { workspace, selectionVersion: state.selectionVersion + (changed ? 1 : 0) };
+    });
+  },
 }));
 
 export function isWorkspaceRequest(path: string) {

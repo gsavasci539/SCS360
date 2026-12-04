@@ -11,10 +11,14 @@ export const API_BASE_URL = configuredUrl.replace(/\/$/, "");
 
 export const api = axios.create({ baseURL: API_BASE_URL, timeout: 60000, withCredentials: true });
 
-type SessionRequest = InternalAxiosRequestConfig & { _retry?: boolean; _scsSession?: number; _scsWorkspace?: string | null; _scsOperator?: string };
+type SessionRequest = InternalAxiosRequestConfig & { _retry?: boolean; _scsSession?: number; _scsWorkspace?: string | null; _scsOperator?: string; _scsWorkspaceVersion?: number };
 function currentRequest(config: SessionRequest) {
   const account = useAuthStore.getState();
-  return config._scsSession === account.sessionVersion && (!config._scsWorkspace || !isWorkspaceRequest(config.url || "") || Boolean(account.user?.is_super_admin && account.user.id === config._scsOperator));
+  if (config._scsSession !== account.sessionVersion) return false;
+  if (config._scsWorkspaceVersion === undefined) return true;
+  const { selectionVersion } = usePlatformWorkspace.getState();
+  return Boolean(account.user?.is_super_admin && account.user.id === config._scsOperator &&
+    selectionVersion === config._scsWorkspaceVersion);
 }
 
 api.interceptors.request.use((config) => {
@@ -34,9 +38,14 @@ api.interceptors.request.use((config) => {
   if (authMode === "cookie" && !["GET", "HEAD", "OPTIONS"].includes((config.method || "get").toUpperCase()) && csrfToken) {
     config.headers.set("X-CSRF-Token", csrfToken);
   }
-  const account = useAuthStore.getState().user, workspace = usePlatformWorkspace.getState().workspace;
-  if (scoped._scsWorkspace === undefined) { scoped._scsWorkspace = account?.is_super_admin && workspace?.operatorId === account.id ? workspace.id : null; scoped._scsOperator = account?.id; }
-  if (account?.is_super_admin && scoped._scsOperator === account.id && scoped._scsWorkspace && isWorkspaceRequest(config.url || "")) config.headers.set("X-SCS360-Organization-Id", scoped._scsWorkspace);
+  const account = useAuthStore.getState().user;
+  if (account?.is_super_admin && isWorkspaceRequest(config.url || "")) {
+    const { workspace, selectionVersion } = usePlatformWorkspace.getState();
+    scoped._scsWorkspaceVersion ??= selectionVersion;
+    scoped._scsOperator ??= account.id;
+    if (scoped._scsWorkspace === undefined) scoped._scsWorkspace = workspace?.operatorId === account.id ? workspace.id : null;
+  }
+  if (scoped._scsWorkspace && scoped._scsWorkspaceVersion !== undefined) config.headers.set("X-SCS360-Organization-Id", scoped._scsWorkspace);
   else config.headers.delete("X-SCS360-Organization-Id");
   if (config.data instanceof FormData) config.headers.delete("Content-Type");
   return config;
@@ -95,6 +104,7 @@ api.interceptors.response.use(
           void flight.promise.finally(() => { if (refreshing === flight) refreshing = null; }).catch(() => {});
         }
         const refreshedToken = await refreshing.promise;
+        if (!currentRequest(original)) throw new CanceledError("Oturum veya kurum yetkisi değişti", original);
         if (refreshedToken) original.headers.Authorization = `Bearer ${refreshedToken}`;
         return api(original);
       } catch (reason) {
