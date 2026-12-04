@@ -82,11 +82,12 @@ interface AuthState {
 
 function clearBrowserTokenStorage() {
   if (typeof window === "undefined") return;
-  try {
-    for (const storage of [window.localStorage, window.sessionStorage]) {
+  for (const kind of ["localStorage", "sessionStorage"] as const) {
+    try {
+      const storage = window[kind];
       for (const key of TOKEN_STORAGE_KEYS) storage.removeItem(key);
-    }
-  } catch { /* Storage may be disabled by the browser; auth never depends on it. */ }
+    } catch { /* One storage backend may be disabled independently. */ }
+  }
 }
 
 clearBrowserTokenStorage();

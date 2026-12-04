@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "../stores/auth";
 import type { AuthPayload, AuthUser } from "../types/api";
 
@@ -25,6 +25,20 @@ describe("web ve bearer oturum saklama", () => {
     expect(useAuthStore.getState().accessToken).toBeNull();
     expect(localStorage.getItem("okul360-session")).toBeNull();
     expect(sessionStorage.getItem("scs360-session")).toBeNull();
+  });
+
+  it("bir depolama alanına erişilemediğinde diğerindeki eski belirteçleri temizler", () => {
+    sessionStorage.setItem("scs360-session", "stale");
+    const unavailable = vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("Storage unavailable", "SecurityError");
+    });
+    try {
+      useAuthStore.getState().setCookieSession(user, "csrf");
+      expect(sessionStorage.getItem("scs360-session")).toBeNull();
+      expect(useAuthStore.getState().authenticated).toBe(true);
+    } finally {
+      unavailable.mockRestore();
+    }
   });
 
   it("web oturumu için tokenları yalnızca bellekte ve csrf değerini bellekte tutar", () => {

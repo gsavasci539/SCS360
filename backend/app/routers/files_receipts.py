@@ -144,7 +144,8 @@ async def _get_receipt_for_tenant(db: AsyncSession, tenant: TenantContext, recei
 _STUDENT_FILE_READ_PERMISSIONS = {
     FileCategory.PHOTO: ("students.read",),
     FileCategory.IDENTITY: ("students.write",),
-    FileCategory.HEALTH_REPORT: ("health.read",),
+    # Teachers can have general health access without access to clinical documents.
+    FileCategory.HEALTH_REPORT: ("health.write",),
     FileCategory.REGISTRATION_CONTRACT: ("students.write",),
     FileCategory.PAYMENT_CONTRACT: ("students.write", "finance.read"),
     # Legacy unclassified attachments can contain copies of sensitive documents.

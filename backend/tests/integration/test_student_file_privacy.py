@@ -11,7 +11,8 @@ async def test_student_documents_follow_category_permissions_within_the_student_
         "owner": (),
         "roster_reader": ("student.read",),
         "registry_editor": ("student.read", "student.write"),
-        "clinical_reader": ("student.read", "health.read"),
+        "general_health_reader": ("student.read", "health.read"),
+        "clinical_reader": ("student.read", "health.write"),
         "clinical_editor": ("student.read", "student.write", "health.read", "health.write"),
         "finance_reader": ("student.read", "finance.read"),
     }
@@ -62,6 +63,7 @@ async def test_student_documents_follow_category_permissions_within_the_student_
         ("owner", set(document_ids)),
         ("roster_reader", {"PHOTO"}),
         ("registry_editor", {"PHOTO", "IDENTITY", "REGISTRATION_CONTRACT", "PAYMENT_CONTRACT", "OTHER"}),
+        ("general_health_reader", {"PHOTO"}),
         ("clinical_reader", {"PHOTO", "HEALTH_REPORT"}),
         ("finance_reader", {"PHOTO", "PAYMENT_CONTRACT"}),
     )
