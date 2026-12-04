@@ -1,6 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
-
-async function token(page: Page) { return page.evaluate(() => JSON.parse(sessionStorage.getItem("scs360-session") || localStorage.getItem("scs360-session") || "{}").accessToken); }
+import { expect, test, webCsrfHeaders } from "./fixtures";
 
 test("new school owner can create a parent login and link the contact without changing other schools", async ({ page, browser, request }) => {
   const suffix = Date.now(), email = `parent-account-${suffix}@acceptance.example.com`, password = "AcceptancePass1!";
@@ -16,8 +14,7 @@ test("new school owner can create a parent login and link the contact without ch
   await create.getByLabel("Ad", { exact: true }).fill("Yeni"); await create.getByLabel("Soyad", { exact: true }).fill("Veli"); await create.getByLabel("E-posta", { exact: true }).fill(email); await create.getByLabel("Başlangıç parolası", { exact: true }).fill(password);
   await create.getByRole("button", { name: "Kullanıcıyı oluştur", exact: true }).click(); await expect(page).toHaveURL(/\/users\/[0-9a-f-]+$/);
   await page.getByRole("checkbox", { name: "Veli · Kurum rolü", exact: true }).check(); await page.getByRole("button", { name: "Erişimi kaydet", exact: true }).click(); await expect(page.getByRole("status")).toContainText("Rol ve şube erişimi kaydedildi");
-  const auth = { Authorization: `Bearer ${await token(page)}` };
-  const contact = await request.post("/api/parents", { headers: auth, data: { organization_id: (await school.json()).data.organization_id, first_name: "Yeni", last_name: "Veli", phone: "05000000000", receive_notifications: false } });
+  const contact = await page.request.post("/api/parents", { headers: await webCsrfHeaders(page), data: { organization_id: (await school.json()).data.organization_id, first_name: "Yeni", last_name: "Veli", phone: "05000000000", receive_notifications: false } });
   expect(contact.status()).toBe(200); const id = (await contact.json()).data.id;
   await page.goto(`/parents/${id}`); const link = page.getByRole("region", { name: "Veli giriş hesabı", exact: true });
   await link.getByRole("combobox", { name: "Bağlanacak giriş hesabı", exact: true }).selectOption({ label: `Yeni Veli · ${email}` });
@@ -26,12 +23,12 @@ test("new school owner can create a parent login and link the contact without ch
   await expect(page.getByLabel("Bildirim almayı kabul ediyor", { exact: true })).not.toBeChecked();
   await page.getByLabel("Telefon", { exact: true }).fill(""); await page.getByLabel("SMS telefonu", { exact: true }).fill("05000000001"); await page.getByLabel("Bildirim almayı kabul ediyor", { exact: true }).check();
   await page.getByRole("button", { name: "Kaydet", exact: true }).click(); await expect(page).toHaveURL(/\/parents$/);
-  const saved = await request.get(`/api/parents/${id}`, { headers: auth }); expect(saved.status()).toBe(200); const body = (await saved.json()).data;
+  const saved = await page.request.get(`/api/parents/${id}`); expect(saved.status()).toBe(200); const body = (await saved.json()).data;
   expect(body.phone).toBeNull(); expect(body.sms_phone).toBe("05000000001"); expect(body.receive_notifications).toBe(true); expect(body.user_id).toBeTruthy();
   const parentContext = await browser.newContext(); const parent = await parentContext.newPage();
   try {
     await parent.goto("/login"); await parent.getByLabel("E-posta adresi", { exact: true }).fill(email); await parent.getByLabel("Şifre", { exact: true }).fill(password); await parent.getByRole("button", { name: "Giriş yap", exact: true }).click(); await expect(parent).toHaveURL(/\/parent\/dashboard$/);
-    const children = await parent.request.get("/api/parent/my-children", { headers: { Authorization: `Bearer ${await token(parent)}` } }); expect(children.status()).toBe(200); expect((await children.json()).data).toEqual([]);
+    const children = await parent.request.get("/api/parent/my-children"); expect(children.status()).toBe(200); expect((await children.json()).data).toEqual([]);
     await expect(parent.getByText("Deniz Kabul", { exact: true })).toHaveCount(0);
   } finally { await parentContext.close(); }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

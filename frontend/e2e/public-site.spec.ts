@@ -1,8 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
-
-async function authToken(page: Page) {
-  return page.evaluate(() => JSON.parse(sessionStorage.getItem("scs360-session") || localStorage.getItem("scs360-session") || "{}").accessToken as string);
-}
+import { expect, test, webCsrfHeaders } from "./fixtures";
 
 test("public pricing, pending signup, verified purchase and selected-school platform workspace work on mobile", async ({ page, browser }) => {
   const suffix = Date.now(), packageName = `Web Paketi ${suffix}`, schoolName = `Web Okulu ${suffix}`;
@@ -11,7 +7,7 @@ test("public pricing, pending signup, verified purchase and selected-school plat
   await expect(page).toHaveURL(/\/platform$/); await expect(page.getByRole("heading", { name: "Kurumlar ve Üyelikler", exact: true })).toBeVisible();
   expect(await page.getByRole("button", { name: "Öğrenci aramasına git", exact: true }).count()).toBe(0);
   expect(await page.getByRole("button", { name: "Chatbot'u aç", exact: true }).count()).toBe(0);
-  const response = await page.request.post("/api/platform/plans", { headers: { Authorization: `Bearer ${await authToken(page)}` }, data: {
+  const response = await page.request.post("/api/platform/plans", { headers: await webCsrfHeaders(page), data: {
     code: `WEB${suffix}`, name: packageName, price: "345.67", currency: "TRY", branch_limit: 2, student_limit: 20, user_limit: 5, period_months: 1,
   } }); expect(response.status()).toBe(200); const plan = (await response.json()).data;
   const visitorContext = await browser.newContext({ viewport: { width: 390, height: 844 } }); const visitor = await visitorContext.newPage();
@@ -20,7 +16,9 @@ test("public pricing, pending signup, verified purchase and selected-school plat
     await visitor.goto("/"); await expect(visitor.getByRole("heading", { name: /Eğitimde bütün resmi/ })).toBeVisible();
     const card = visitor.getByRole("article").filter({ has: visitor.getByRole("heading", { name: packageName, exact: true }) });
     await expect(card).toContainText("₺345,67"); await expect(card).toContainText("20 öğrenci");
-    expect(anonymousCalls.every((path) => path === "/api/public/plans")).toBe(true);
+    const allowedPublicCalls = ["/api/public/plans", "/api/auth/web/csrf", "/api/auth/web/refresh"];
+    expect(anonymousCalls).toContain("/api/public/plans");
+    expect(anonymousCalls.filter((path) => !allowedPublicCalls.includes(path))).toEqual([]);
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await visitor.screenshot({ path: "../output/marketing-mobile-20261104.png", fullPage: true, animations: "disabled" });
     await card.getByRole("link", { name: "Paketi seç", exact: true }).click(); await expect(visitor).toHaveURL(/\/kayit\?paket=/);

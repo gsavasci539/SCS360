@@ -31,10 +31,9 @@ test("teacher guardian sees their other branch child in parent pages while staff
   await expect(page.getByRole("combobox").first()).toContainText("Karma Çocuk");
   await page.goto("/parent/dashboard"); await expect(page.getByText("Kalan Ödeme", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Çocuğun günlük akışı", exact: true }).getByText("Bu gün için kayıtlı etkinlik yok.", { exact: true })).toBeVisible();
-  const actorToken = await page.evaluate(() => JSON.parse(sessionStorage.getItem("scs360-session") || "{}").accessToken);
-  const own = await request.get(`/api/parent/child/${childId}/insights`, { headers: { Authorization: `Bearer ${actorToken}` } }); expect(own.status()).toBe(200);
+  const own = await page.request.get(`/api/parent/child/${childId}/insights`); expect(own.status()).toBe(200);
   expect((await own.json()).data.current_grade).toBeNull();
-  const denied = await request.get(`/api/students/${childId}`, { headers: { Authorization: `Bearer ${actorToken}` } }); expect([403, 404]).toContain(denied.status());
+  const denied = await page.request.get(`/api/students/${childId}`); expect([403, 404]).toContain(denied.status());
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); expect(failures).toEqual([]);
   await page.screenshot({ path: "../output/parent-purpose-mobile-20261104.png", fullPage: true, animations: "disabled" });
 });

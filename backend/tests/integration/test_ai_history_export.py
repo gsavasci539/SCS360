@@ -12,6 +12,13 @@ from test_saas_platform import platform_client  # noqa: F401
 from app.infrastructure.models.models import AiChatAuditLog, User
 
 
+@pytest.fixture(autouse=True)
+def enable_audit_for_synthetic_records(monkeypatch):
+    monkeypatch.setenv("CHATBOT_AUDIT_STORAGE_ALLOWED", "true")
+    monkeypatch.setenv("CHATBOT_AUDIT_TEXT_ACCESS_ALLOWED", "true")
+    monkeypatch.setenv("CHATBOT_DATASET_EXPORT_ALLOWED", "true")
+
+
 @pytest.mark.parametrize("actor_key", ["teacher", "user"])
 async def test_shared_session_key_never_combines_other_users_or_institutions(materials_client, actor_key):  # noqa: F811
     client, sessions, data = materials_client
@@ -57,7 +64,8 @@ async def test_empty_export_keeps_not_found_and_formats_are_checked_before_data(
     assert (await client.get(path, headers=headers(data["user"]))).status_code == 403
 
 
-async def test_export_formats_stay_school_scoped_and_csv_does_not_execute_message_cells(platform_client):  # noqa: F811
+@pytest.mark.parametrize("export_format", ["jsonl", "alpaca", "llama", "csv", "CSV"])
+async def test_export_formats_stay_school_scoped_and_csv_does_not_execute_message_cells(platform_client, export_format):  # noqa: F811
     client, sessions, data = platform_client
     async with sessions() as db:
         db.add_all([AiChatAuditLog(user_id=data["root"].id, organization_id=org, session_id=str(uuid4()),
@@ -68,17 +76,16 @@ async def test_export_formats_stay_school_scoped_and_csv_does_not_execute_messag
         await db.commit()
     auth = {**headers(data["root"]), "X-SCS360-Organization-Id": str(data["org"].id)}
     path = "/api/v1/chatbot/ai/export-dataset"
-    for format in ("jsonl", "alpaca", "llama", "csv", "CSV"):
-        reply = await client.get(path, headers=auth, params={"format": format, "is_fine_tuning_ready": "true"})
-        assert reply.status_code == 200, reply.text
-        assert "FOREIGN EXPORT SECRET" not in reply.text and "FOREIGN COMPLETION" not in reply.text
-        assert " +1+1" in reply.text and "Original answer" not in reply.text
-        assert "attachment; filename=" in reply.headers["content-disposition"]
-        if format == "jsonl":
-            assert json.loads(reply.text)["messages"][1]["content"] == "=2+2"
-        if format.lower() == "csv":
-            rows = list(csv.DictReader(StringIO(reply.text)))
-            assert len(rows) == 1 and rows[0]["prompt"] == "'=2+2" and rows[0]["completion"] == "' +1+1"
+    reply = await client.get(path, headers=auth, params={"format": export_format, "is_fine_tuning_ready": "true"})
+    assert reply.status_code == 200, reply.text
+    assert "FOREIGN EXPORT SECRET" not in reply.text and "FOREIGN COMPLETION" not in reply.text
+    assert " +1+1" in reply.text and "Original answer" not in reply.text
+    assert "attachment; filename=" in reply.headers["content-disposition"]
+    if export_format == "jsonl":
+        assert json.loads(reply.text)["messages"][1]["content"] == "=2+2"
+    if export_format.lower() == "csv":
+        rows = list(csv.DictReader(StringIO(reply.text)))
+        assert len(rows) == 1 and rows[0]["prompt"] == "'=2+2" and rows[0]["completion"] == "' +1+1"
 
 
 @pytest.mark.parametrize("kind,method", [("history/session", "get_conversation_history"),
@@ -125,3 +132,12 @@ async def test_feedback_edits_only_the_selected_school_and_keeps_original_messag
         assert own.ai_response == other.ai_response == "Original response"
         assert own.corrected_response == "Reviewed answer" and own.updated_by == data["root"].id
         assert other.quality_rating == 0 and other.corrected_response is None and not other.is_fine_tuning_ready
+
+async def test_chat_audit_access_requires_explicit_opt_in(platform_client, monkeypatch):
+    for name in ("CHATBOT_AUDIT_STORAGE_ALLOWED", "CHATBOT_AUDIT_TEXT_ACCESS_ALLOWED", "CHATBOT_DATASET_EXPORT_ALLOWED"):
+        monkeypatch.delenv(name, raising=False)
+    client, _, data = platform_client
+    auth = {**headers(data["root"]), "X-SCS360-Organization-Id": str(data["org"].id)}
+    for path in ("analytics/overview", "audit-logs", "export-dataset"):
+        response = await client.get(f"/api/v1/chatbot/ai/{path}", headers=auth)
+        assert response.status_code == 503

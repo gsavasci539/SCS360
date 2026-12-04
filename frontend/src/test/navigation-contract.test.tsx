@@ -1,15 +1,34 @@
-import { createRoutesFromChildren, matchRoutes } from "react-router-dom";
+import { createRoutesFromChildren, matchRoutes, Routes } from "react-router-dom";
+import { render } from "@testing-library/react";
 import { isValidElement } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { navigation } from "../config/navigation";
-import { hasPermission } from "../stores/auth";
+import { hasPermission, useAuthStore } from "../stores/auth";
 import type { AuthUser } from "../types/api";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+vi.mock("react-router-dom", async (importOriginal) => ({
+  ...await importOriginal<typeof import("react-router-dom")>(),
+  Routes: vi.fn(() => null),
+}));
+
 describe("menü ve sayfa yetkisi sözleşmesi", () => {
-  const routes = createRoutesFromChildren(App().props.children);
+  let routes: ReturnType<typeof createRoutesFromChildren>;
+
+  beforeAll(() => {
+    useAuthStore.getState().setHydrated(true);
+    const view = render(<App />);
+    try {
+      const routeProps = vi.mocked(Routes).mock.lastCall?.[0];
+      if (!routeProps) throw new Error("Uygulama rotaları yüklenemedi");
+      routes = createRoutesFromChildren(routeProps.children);
+    } finally {
+      view.unmount();
+      useAuthStore.getState().setHydrated(false);
+    }
+  });
   it.each([
     ["daily_reports.write", true, false], ["academic.write", true, false],
     ["daily_reports.read", true, true], ["academic.read", true, true], ["students.read", false, false],

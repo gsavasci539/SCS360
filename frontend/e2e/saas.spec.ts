@@ -1,14 +1,10 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, webCsrfHeaders, type Page } from "./fixtures";
 
 async function login(page: Page, email: string, password: string) {
   await page.goto("/login"); await page.getByLabel("E-posta adresi", { exact: true }).fill(email);
   await page.getByLabel("Şifre", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Giriş yap", exact: true }).click(); await expect(page).not.toHaveURL(/\/login/);
 }
-async function token(page: Page) {
-  return page.evaluate(() => JSON.parse(sessionStorage.getItem("scs360-session") || localStorage.getItem("scs360-session") || "{}").accessToken as string);
-}
-
 test("SaaS platform provisions an owner, expired sessions reach billing, verified renewal restores access on mobile", async ({ page, browser }) => {
   const suffix = Date.now(), school = `SaaS Kabul ${suffix}`, email = `owner-${suffix}@acceptance.example.com`;
   await login(page, "admin@acceptance.example.com", "Acceptance-Only-2026!");
@@ -41,7 +37,7 @@ test("SaaS platform provisions an owner, expired sessions reach billing, verifie
     await owner.getByLabel("Kurum Sahibi · Kurum rolü", { exact: true }).check(); await owner.getByRole("button", { name: "Erişimi kaydet", exact: true }).click();
     await expect(owner.getByRole("status")).toHaveText("Rol ve şube erişimi kaydedildi."); await owner.goto("/subscription");
     const now = Date.now(); const changed = await page.request.put(`/api/platform/tenants/${organization}/subscription`, {
-      headers: { Authorization: `Bearer ${await token(page)}` }, data: { plan_id: planId, period_start: new Date(now - 40 * 86400000).toISOString(), period_end: new Date(now - 11 * 86400000).toISOString() },
+      headers: await webCsrfHeaders(page), data: { plan_id: planId, period_start: new Date(now - 40 * 86400000).toISOString(), period_end: new Date(now - 11 * 86400000).toISOString() },
     }); expect(changed.status()).toBe(200);
     await owner.goto("/users"); await expect(owner).toHaveURL(/\/subscription$/);
     await expect(owner.getByRole("heading", { name: "Üyelik ödemesi bekleniyor", exact: true })).toBeVisible();

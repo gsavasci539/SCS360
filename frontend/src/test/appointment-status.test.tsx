@@ -8,7 +8,7 @@ import { useAuthStore } from "../stores/auth";
 import type { AuthUser } from "../types/api";
 
 vi.mock("../lib/api", () => ({
-  api: { get: vi.fn(), patch: vi.fn() },
+  api: { get: vi.fn(), put: vi.fn() },
   apiMessage: () => "İşlem tamamlanamadı",
 }));
 
@@ -30,7 +30,7 @@ function open(role: string) {
 
 it("reads back an approval after a lost response, preserves the note, then verifies explicit note editing", async () => {
   const update = open("teacher");
-  vi.mocked(api.patch).mockImplementationOnce(async () => {
+  vi.mocked(api.put).mockImplementationOnce(async () => {
     update({ status: "APPROVED" });
     throw new Error("Lost response");
   });
@@ -39,10 +39,10 @@ it("reads back an approval after a lost response, preserves the note, then verif
   expect(screen.queryByText("Değişiklik sunucuda doğrulandı.")).toBeNull();
   fireEvent.click(retry);
   await screen.findByText("Değişiklik sunucuda doğrulandı.");
-  expect(api.patch).toHaveBeenCalledTimes(1);
+  expect(api.put).toHaveBeenCalledTimes(1);
   expect(api.put).toHaveBeenCalledWith("/appointments/meeting/status", { status: "APPROVED" }, expect.any(Object));
   expect(screen.getByText("Kayıtlı not")).toBeInTheDocument();
-  vi.mocked(api.patch).mockImplementationOnce(async () => ({
+  vi.mocked(api.put).mockImplementationOnce(async () => ({
     data: { success: true, data: update({ feedback_notes: "Güncel öğretmen notu" }) },
   }));
   fireEvent.click(screen.getByRole("button", { name: "Notu düzenle" }));
@@ -56,7 +56,7 @@ it("reads back an approval after a lost response, preserves the note, then verif
 
 it("shows cancellation as the only parent status action", async () => {
   const update = open("parent");
-  vi.mocked(api.patch).mockImplementationOnce(async () => ({
+  vi.mocked(api.put).mockImplementationOnce(async () => ({
     data: { success: true, data: update({ status: "CANCELLED" }) },
   }));
   fireEvent.click(await screen.findByRole("button", { name: "İptal et" }));

@@ -12,6 +12,11 @@ from test_saas_platform import platform_client  # noqa: F401
 from app.infrastructure.models.models import AiChatAuditLog, Role, User
 from app.routers import chatbot
 
+
+@pytest.fixture(autouse=True)
+def enable_audit_for_synthetic_records(monkeypatch):
+    monkeypatch.setenv("CHATBOT_AUDIT_STORAGE_ALLOWED", "true")
+
 PREFIX = "/api/v1/chatbot/ai/analytics/"
 NOW = datetime(2026, 11, 11, 10, 30, tzinfo=UTC)
 

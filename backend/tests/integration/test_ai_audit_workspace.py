@@ -1,11 +1,18 @@
 """Platform audit access needs an explicit institution and never grants native-owner access."""
 from uuid import uuid4
 
+import pytest
+
 from test_material_files import headers, materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
 from test_saas_platform import platform_client  # noqa: F401
 
 from app.infrastructure.models.models import AiChatAuditLog, Role, User
+
+
+@pytest.fixture(autouse=True)
+def enable_audit_for_synthetic_records(monkeypatch):
+    monkeypatch.setenv("CHATBOT_AUDIT_TEXT_ACCESS_ALLOWED", "true")
 
 
 async def test_audit_root_selection_and_native_owner_boundaries(platform_client):  # noqa: F811
@@ -67,7 +74,7 @@ async def test_audit_filter_uses_recorded_role_for_global_actor_and_bounds_pagin
         result = response.json()["data"]
         assert result["total"] == 1 and [row["id"] for row in result["logs"]] == [identifier]
         assert result["logs"][0]["sender_role"] == role.lower().strip()
-        assert result["logs"][0]["sender_name"] == f'{data["root"].first_name} {data["root"].last_name}'
+        assert {"sender_name", "user_id", "session_id", "meta_data"}.isdisjoint(result["logs"][0])
         assert foreign not in response.text
     unknown = await client.get(path, headers=auth, params={"role": "no-such-role"})
     assert unknown.json()["data"]["total"] == 0
