@@ -1,4 +1,3 @@
-from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from uuid import UUID
@@ -106,9 +105,8 @@ async def _allowed_notification_recipients(db, tenant, organization_id, branch_i
             (parent.sms_phone or parent.phone))
         add_contact(address, parent.first_name, parent.last_name)
 
-    scoped_tenant = replace(tenant, branch_ids=[branch_id]) if branch_id else tenant
-    branches, _, _, users = scope_filters(scoped_tenant, None)
-    staff_ids = staff_scope(scoped_tenant, branches, users)
+    branches, _, _, users = scope_filters(tenant, None)
+    staff_ids = staff_scope(tenant, branches, users, branch_id=branch_id)
     staff_query = select(User).where(User.organization_id == organization_id,
         User.deleted_at.is_(None), User.id.in_(staff_ids))
     for staff_member in (await db.execute(staff_query)).scalars():
@@ -1416,9 +1414,8 @@ async def create_notification(
     if include_staff:
         from app.core.tenant_guard import scope_filters, staff_scope
 
-        scoped_tenant = replace(tenant, branch_ids=[branch_id]) if branch_id else tenant
-        branches, _, _, users = scope_filters(scoped_tenant, None)
-        staff_ids = staff_scope(scoped_tenant, branches, users)
+        branches, _, _, users = scope_filters(tenant, None)
+        staff_ids = staff_scope(tenant, branches, users, branch_id=branch_id)
         staff_query = select(User).where(
             User.organization_id == organization_id,
             User.deleted_at.is_(None),

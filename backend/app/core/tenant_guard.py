@@ -56,21 +56,27 @@ def references(column, query):
     return column.in_(query)
 
 
-def staff_scope(tenant, branches, users):
-    """Payroll rows inherit the staff member's actual branch assignments."""
-    if tenant.has_institution_wide_branch_access:
+def staff_scope(tenant, branches, users, *, branch_id=None):
+    """Use actual staff memberships when a branch is explicitly selected."""
+    if branch_id is None and tenant.has_institution_wide_branch_access:
         return users
+    if branch_id is not None:
+        branches = branches.where(branches.selected_columns[0] == branch_id)
     tables = Base.metadata.tables
     links, classes, teaching, lessons = [tables[name] for name in ("user_branches", "classes", "class_teachers", "classroom_assignments")]
     assignments, students = tables["student_teacher_assignments"], tables["students"]
     identifier = tables["users"].c.id
-    return users.where(or_(identifier == tenant.user_id,
+    membership = or_(
         identifier.in_(select(links.c.user_id).where(links.c.branch_id.in_(branches))),
         identifier.in_(select(classes.c.teacher_id).where(classes.c.branch_id.in_(branches))),
         identifier.in_(select(teaching.c.user_id).join(classes, classes.c.id == teaching.c.class_id).where(classes.c.branch_id.in_(branches))),
         identifier.in_(select(lessons.c.teacher_id).join(classes, classes.c.id == lessons.c.class_id).where(classes.c.branch_id.in_(branches))),
         identifier.in_(select(assignments.c.teacher_id).join(students, students.c.id == assignments.c.student_id)
-            .where(students.c.branch_id.in_(branches), students.c.deleted_at.is_(None)))))
+            .where(students.c.branch_id.in_(branches), students.c.deleted_at.is_(None))),
+    )
+    if branch_id is None:
+        membership = or_(membership, identifier == tenant.user_id)
+    return users.where(membership)
 
 
 def criteria(model, tenant, student_ids):

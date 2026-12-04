@@ -1,5 +1,4 @@
 from calendar import monthrange
-from dataclasses import replace
 from datetime import date, timedelta
 
 from sqlalchemy import exists, func, or_, select
@@ -19,11 +18,7 @@ def require_workspace(tenant):
 def scoped_staff_ids(db, tenant, branch_id=None):
     require_workspace(tenant)
     branches, _, _, users = scope_filters(tenant, db.info.get("accessible_student_ids"))
-    if branch_id is None:
-        return staff_scope(tenant, branches, users)
-    branch_key = branches.selected_columns[0]
-    selected = branches.where(branch_key == branch_id)
-    return staff_scope(replace(tenant, branch_ids=[branch_id]), selected, users).where(selected.exists())
+    return staff_scope(tenant, branches, users, branch_id=branch_id)
 
 
 async def options(db, tenant, search="", staff_id=None, branch_id=None):
