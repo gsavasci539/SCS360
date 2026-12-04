@@ -2,6 +2,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi.routing import APIRoute
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,7 +38,7 @@ def observation(data, child, day, status, **values):
 
 def test_attendance_prediction_symbol_is_the_registered_canonical_handler():
     source = [r for r in ai_analytics.router.routes if r.path == PATHS[0]]
-    active = [r for r in router_registry.router.routes if r.path == PATHS[0]]
+    active = [r for r in router_registry.router.routes if isinstance(r, APIRoute) and r.path == PATHS[0]]
     assert len(source) == len(active) == 1 and active[0].endpoint is ai_analytics.get_ai_attendance_predictions
 
 

@@ -6,10 +6,10 @@ from test_material_files import materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
 
 from app.core.security import create_access_token
-from app.infrastructure.models.models import NotificationJob, Payment, Permission, Role, User
+from app.infrastructure.models.models import NotificationJob, Payment, Permission, Role, User, UserBranch
 
 
-async def actor(sessions, organization_id, write):
+async def actor(sessions, organization_id, write, *, branch_id=None):
     async with sessions() as db:
         codes = ["user.read"] + (["user.write"] if write else [])
         existing = {row.code: row for row in (await db.execute(select(Permission))).scalars()}
@@ -18,14 +18,17 @@ async def actor(sessions, organization_id, write):
         user = User(email=f"{uuid4().hex}@example.com", password_hash="unused",
             first_name="Recorded", last_name="Staff", organization_id=organization_id, roles=[role])
         db.add(user)
+        if branch_id is not None:
+            await db.flush()
+            db.add(UserBranch(user_id=user.id, branch_id=branch_id))
         await db.commit()
         return str(user.id), {"Authorization": "Bearer " + create_access_token(user.id)}
 
 
 async def test_review_note_requires_writer_scope_and_is_read_back_verbatim(materials_client):
     client, sessions, data = materials_client
-    staff_id, reader = await actor(sessions, data["org"].id, False)
-    _, writer = await actor(sessions, data["org"].id, True)
+    staff_id, reader = await actor(sessions, data["org"].id, False, branch_id=data["branch"].id)
+    _, writer = await actor(sessions, data["org"].id, True, branch_id=data["branch"].id)
     _, foreign = await actor(sessions, data["stranger"].organization_id, True)
     created = await client.post("/api/staff/leave-requests", headers=reader, json={
         "staff_id": staff_id, "staff_name": "Ignored", "leave_type": "Annual",

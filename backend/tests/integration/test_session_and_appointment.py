@@ -1,7 +1,5 @@
-from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-import sqlite3
 import os
 import subprocess
 import sys
@@ -17,28 +15,31 @@ from app.application.services import appointment_service
 from app.core.exceptions import ConflictException
 from app.core.security import hash_token, verify_access_token
 from app.core.tenant import TenantContext
-from app.infrastructure.models.models import Appointment, Student, User, UserStatus, RefreshToken
+from app.infrastructure.models.models import Appointment, Branch, Organization, Student, User, UserStatus, RefreshToken
 
 
 @pytest.fixture
 async def isolated_sessions(tmp_path):
-    source = Path(__file__).resolve().parents[2] / "school_management.db"
-    if not source.exists():
-        pytest.skip("Local fixture database not available")
-    snapshot = tmp_path / "business.db"
-    with closing(sqlite3.connect(f"file:{source}?mode=ro", uri=True)) as original:
-        with closing(sqlite3.connect(snapshot)) as target:
-            original.backup(target)
-    # A copied developer database may be one release behind. Exercise the real
-    # migration on the temporary clone, never on the user's working database.
-    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=source.parent,
-        env={**os.environ, "DATABASE_URL": f"sqlite+aiosqlite:///{snapshot.as_posix()}", "SEED_DEMO_DATA": "false",
-            "NOTIFICATION_DELIVERY_ENABLED": "false"}, check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    engine = create_async_engine(f"sqlite+aiosqlite:///{snapshot.as_posix()}")
-    async with engine.begin() as connection:
-        await connection.run_sync(lambda conn: Appointment.__table__.create(conn, checkfirst=True))
+    backend = Path(__file__).resolve().parents[2]
+    url = f"sqlite+aiosqlite:///{(tmp_path / 'business.db').as_posix()}"
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=backend,
+        env={**os.environ, "APP_ENV": "test", "DATABASE_URL": url, "SEED_DEMO_DATA": "false",
+            "NOTIFICATION_DELIVERY_ENABLED": "false"}, check=True, capture_output=True, timeout=150)
+    engine = create_async_engine(url)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
     try:
-        yield async_sessionmaker(engine, expire_on_commit=False)
+        async with sessions.begin() as db:
+            organization = Organization(name="Synthetic lifecycle fixture")
+            db.add(organization)
+            await db.flush()
+            branch = Branch(organization_id=organization.id, name="Synthetic lifecycle branch")
+            admin = User(organization_id=organization.id, first_name="Test", last_name="Operator",
+                email="lifecycle-operator@example.invalid", password_hash="unused", is_super_admin=True)
+            db.add_all([branch, admin])
+            await db.flush()
+            db.add(Student(organization_id=organization.id, branch_id=branch.id,
+                first_name="Synthetic", last_name="Learner"))
+        yield sessions
     finally:
         await engine.dispose()
 
@@ -48,8 +49,7 @@ async def test_refresh_after_sqlite_reload_rotates_token(isolated_sessions):
     value = str(uuid4())
     async with isolated_sessions() as db:
         user = (await db.execute(select(User).where(User.status == UserStatus.ACTIVE, User.deleted_at.is_(None)))).scalars().first()
-        if user is None:
-            pytest.skip("Active user fixture not available")
+        assert user is not None
         user_id = user.id
         db.add(RefreshToken(user_id=user_id, token_hash=hash_token(value), family_id=uuid4(),
             expires_at=datetime.now(UTC) + timedelta(hours=1)))
@@ -69,8 +69,7 @@ async def test_appointment_persists_conflict_is_rejected_and_status_updates(isol
     async with isolated_sessions() as db:
         student = (await db.execute(select(Student).where(Student.deleted_at.is_(None)))).scalars().first()
         user = (await db.execute(select(User).where(User.deleted_at.is_(None)))).scalars().first()
-        if student is None or user is None:
-            pytest.skip("Fixture student/user unavailable")
+        assert student is not None and user is not None
         tenant = TenantContext(user_id=user.id, organization_id=student.organization_id, is_super_admin=True)
         body = AppointmentCreate(teacher_id=str(user.id), student_id=str(student.id),
             slot_datetime=datetime.now(UTC) + timedelta(days=30), duration_minutes=30)
@@ -92,12 +91,10 @@ async def test_authorized_student_debt_payment_and_cancellation_http_lifecycle(i
     from app.main import app
     from app.core.database import get_db
     from app.core.security import create_access_token
-    from app.infrastructure.models.models import Branch, Organization
 
     async with isolated_sessions() as db:
         user = (await db.execute(select(User).where(User.is_super_admin.is_(True), User.deleted_at.is_(None)))).scalars().first()
-        if user is None:
-            pytest.skip("Admin fixture unavailable")
+        assert user is not None
         organization = Organization(name="Lifecycle acceptance " + uuid4().hex)
         db.add(organization)
         await db.flush()

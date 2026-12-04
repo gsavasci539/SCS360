@@ -46,7 +46,7 @@ async def grant_teacher_permissions(sessions, *codes):
 @pytest.fixture
 async def teacher_day_client(materials_client):  # noqa: F811
     await grant_teacher_permissions(materials_client[1], "teacher.view_classes", "teacher.view_schedule",
-        "teacher.manage_tasks", "teacher.view_attendance", "teacher.view_medicine_requests")
+        "teacher.manage_tasks", "teacher.view_attendance", "teacher.view_medicine_requests", "class.read")
     return materials_client
 
 
@@ -120,6 +120,13 @@ async def test_lesson_assigned_teacher_has_matching_class_student_parent_and_hom
     classes = await client.get("/api/teacher/my-classes", headers=headers)
     assert classes.status_code == 200, classes.text
     assert [row["id"] for row in classes.json()["data"]] == [str(data["classroom"].id)]
+    options = await client.get("/api/homework/classes", headers=headers, params={"branch_id": str(data["branch"].id)})
+    assert options.status_code == 200, options.text
+    assert [row["id"] for row in options.json()["data"]] == [str(data["classroom"].id)]
+    own_schedule = await client.get(f'/api/classes/{data["classroom"].id}/schedule', headers=headers)
+    assert own_schedule.status_code == 200, own_schedule.text
+    other_schedule = await client.get(f'/api/classes/{data["other_class"].id}/schedule', headers=headers)
+    assert other_schedule.status_code in (403, 404)
     students = await client.get(f'/api/teacher/class/{data["classroom"].id}/students', headers=headers)
     assert students.status_code == 200 and len(students.json()["data"]) == 2
     assert (await client.get(f'/api/students/{data["stranger"].id}', headers=headers)).status_code == 404

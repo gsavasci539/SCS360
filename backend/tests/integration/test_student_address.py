@@ -10,7 +10,7 @@ from sqlalchemy import inspect, text, select
 from test_saas_platform import platform_client  # noqa: F401
 from test_material_files import materials_client, headers  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
-from app.infrastructure.models.models import Student, Role, User, Permission
+from app.infrastructure.models.models import Student, Role, User, Permission, UserBranch
 
 
 async def test_student_address_notes_and_enrollment_persist_and_private_fields_respect_permissions(platform_client):
@@ -39,7 +39,10 @@ async def test_student_address_notes_and_enrollment_persist_and_private_fields_r
         write_permission = Permission(code="students.write", name="Student registration", module="students")
         role = Role(organization_id=data["org"].id, name="Registration", slug="staff", permissions=[read_permission, write_permission])
         writer = User(organization_id=data["org"].id, email="registration@acceptance.example.com", first_name="Registration", last_name="Test", password_hash="unused", roles=[role])
-        db.add(writer); await db.commit()
+        db.add(writer)
+        await db.flush()
+        db.add(UserBranch(user_id=writer.id, branch_id=data["branch"].id))
+        await db.commit()
     assert (await client.put(path, headers=headers(writer), json={"health_notes": "Forbidden change"})).status_code == 403
     assert (await client.post("/api/students", headers=headers(writer), json=body)).status_code == 403
     cleared = await client.put(path, headers=auth, json={"address": None, "notes": None})

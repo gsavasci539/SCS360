@@ -6,17 +6,21 @@ from sqlalchemy import event, select, func
 from test_material_files import materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
 from app.core.security import create_access_token
-from app.infrastructure.models.models import LibraryBook, NotificationJob, Payment, Permission, Role, Student, User, UserRole
+from app.infrastructure.models.models import LibraryBook, NotificationJob, Payment, Permission, Role, Student, User, UserBranch, UserRole
 
 
-async def headers(sessions, org, write=True, student_write=False):
+async def headers(sessions, org, write=True, student_write=False, *, branch_id=None):
     async with sessions() as db:
         codes=['library.read']+(['library.write'] if write else [])+(['student.write'] if student_write else [])
         existing={p.code:p for p in (await db.execute(select(Permission))).scalars()}
         role=Role(name='Catalog acceptance',slug='catalog_'+uuid4().hex,organization_id=org,
             permissions=[existing.get(c) or Permission(code=c,name=c,module='library') for c in codes])
         actor=User(email=f'{uuid4().hex}@example.com',password_hash='unused-test-password',first_name='Catalog',last_name='Actor',organization_id=org,roles=[role])
-        db.add(actor);await db.commit()
+        db.add(actor)
+        if branch_id is not None:
+            await db.flush()
+            db.add(UserBranch(user_id=actor.id, branch_id=branch_id))
+        await db.commit()
         return {'Authorization':'Bearer '+create_access_token(actor.id)}
 
 
@@ -33,7 +37,7 @@ async def borrow(client,auth,key,student):
 
 
 async def test_edit_preserves_loan_stock_and_rejects_stale_snapshot(materials_client):
-    client,sessions,data=materials_client;auth=await headers(sessions,data['org'].id)
+    client,sessions,data=materials_client;auth=await headers(sessions,data['org'].id,branch_id=data['branch'].id)
     key=await book(client,auth);await borrow(client,auth,key,data['children'][0].id)
     original=(await client.get(f'/api/library/books/{key}',headers=auth)).json()['data']
     assert original['available_copies']==1 and original['organization_id']==str(data['org'].id)
@@ -47,7 +51,7 @@ async def test_edit_preserves_loan_stock_and_rejects_stale_snapshot(materials_cl
 
 
 async def test_active_copies_and_returned_loan_history_cannot_be_deleted(materials_client):
-    client,sessions,data=materials_client;auth=await headers(sessions,data['org'].id);key=await book(client,auth)
+    client,sessions,data=materials_client;auth=await headers(sessions,data['org'].id,branch_id=data['branch'].id);key=await book(client,auth)
     loans=[await borrow(client,auth,key,data['children'][0].id) for _ in range(2)]
     assert (await client.put(f'/api/library/books/{key}',headers=auth,json={'total_copies':1})).status_code==409
     assert (await client.delete(f'/api/library/books/{key}',headers=auth)).status_code==409
@@ -104,7 +108,7 @@ async def test_null_required_fields_are_rejected_without_mutation(materials_clie
 
 
 async def test_teacher_inventory_guards_include_loans_outside_their_student_scope(materials_client):
-    client,sessions,data=materials_client;auth=await headers(sessions,data['org'].id);key=await book(client,auth)
+    client,sessions,data=materials_client;auth=await headers(sessions,data['org'].id,branch_id=data['branch'].id);key=await book(client,auth)
     async with sessions() as db:
         permissions=(await db.execute(select(Permission).where(Permission.code.in_(['library.read','library.write'])))).scalars().all()
         role=Role(name='Library permission',slug='library_permission',organization_id=data['org'].id,permissions=permissions)

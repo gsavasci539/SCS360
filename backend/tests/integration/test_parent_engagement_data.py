@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.dates import school_day_bounds, school_today
 from app.infrastructure.models.models import (Branch, NotificationChannel, NotificationJob,
-    NotificationRecipient, NotificationStatus, Parent, Permission, Role, Student, StudentParent, User)
+    NotificationRecipient, NotificationStatus, Parent, Permission, Role, Student, StudentParent)
 from test_finance_compatibility import finance_client, auth  # noqa: F401
 from test_material_files import materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
@@ -32,15 +32,18 @@ async def test_parent_overview_counts_records_and_preferences_without_inventing_
     async with sessions() as db:
         existing = (await db.execute(select(Parent).where(Parent.user_id == data["user"].id))).scalar_one()
         existing.email, existing.receive_notifications = "private-parent@example.invalid", True
+        blank = Parent(organization_id=data["org"].id, first_name="Blank", last_name="Contact",
+            phone=" \t", email=" \n", receive_notifications=False)
+        whatsapp = Parent(organization_id=data["org"].id, first_name="WhatsApp", last_name="Contact",
+            whatsapp_phone=" 05555555555 ", receive_notifications=False)
         db.add_all([
-            Parent(organization_id=data["org"].id, first_name="Blank", last_name="Contact",
-                phone=" \t", email=" \n", receive_notifications=False),
-            Parent(organization_id=data["org"].id, first_name="WhatsApp", last_name="Contact",
-                whatsapp_phone=" 05555555555 ", receive_notifications=False),
+            blank, whatsapp,
             Parent(organization_id=data["org"].id, first_name="Deleted", last_name="Contact",
                 phone="05554443322", deleted_at=now),
             Parent(organization_id=data["stranger"].organization_id, first_name="Foreign", last_name="Private",
                 phone="09999999999")])
+        await db.flush()
+        db.add_all([StudentParent(student_id=data["children"][0].id, parent_id=parent.id) for parent in (blank, whatsapp)])
         await db.commit()
     reply = await client.get("/api/ai/ai-parent-sentiment", headers=auth(data["accountant"]))
     assert reply.status_code == 200, reply.text
@@ -121,9 +124,6 @@ async def test_parent_overview_respects_branch_scope_without_double_counting_mul
         parent = Parent(organization_id=data["org"].id, first_name="Other", last_name="Parent", email="other@example.invalid")
         db.add_all([student, parent]); await db.flush()
         db.add(StudentParent(student_id=student.id, parent_id=parent.id))
-        staff = (await db.execute(select(User).options(selectinload(User.branches))
-            .where(User.id == data["accountant"].id))).scalar_one()
-        staff.branches = [data["branch"]]
         await db.commit()
     reply = await client.get("/api/ai/ai-parent-sentiment", headers=auth(data["accountant"]))
     assert reply.status_code == 200, reply.text
@@ -195,6 +195,7 @@ async def test_parent_overview_preserves_old_keys_and_unknown_recipient_statuses
         job = NotificationJob(organization_id=data["org"].id, branch_id=data["branch"].id,
             channel=NotificationChannel.EMAIL, body="private")
         db.add(job); await db.flush()
+        db.add(StudentParent(student_id=data["children"][0].id, parent_id="legacy-parent-key"))
         db.add(NotificationRecipient(id="legacy-recipient-key", notification_job_id=job.id,
             parent_id="legacy-parent-key", recipient_address="legacy@example.invalid", created_at=now))
         await db.commit()

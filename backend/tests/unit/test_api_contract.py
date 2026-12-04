@@ -51,6 +51,14 @@ def _frontend_api_calls():
                     for resource in ("sessions", "requests", "availability"):
                         yield source_file, method, raw_path, f"/api/tutoring/{resource}"
                     continue
+                if raw_path == "/${scope}/invoices":
+                    for scope in ("platform", "subscription"):
+                        yield source_file, method, raw_path, f"/api/{scope}/invoices"
+                    continue
+                if raw_path == "/subscription/invoices/${row.id}/${action}":
+                    for action in ("payment-status", "activate-free"):
+                        yield source_file, method, raw_path, f"/api/subscription/invoices/value/{action}"
+                    continue
                 normalized_path = re.sub(r"\$\{[^}]+\}", "value", raw_path).split("?")[0]
                 yield source_file, method, raw_path, f"/api{normalized_path}"
 

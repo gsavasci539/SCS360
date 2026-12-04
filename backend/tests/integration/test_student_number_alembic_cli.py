@@ -8,6 +8,8 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
@@ -15,6 +17,10 @@ from sqlalchemy.engine import make_url
 @pytest.mark.parametrize("dialect", ["sqlite", "postgresql"])
 def test_fresh_alembic_chain_and_repeat_head_have_one_live_number_index(tmp_path, dialect):
     backend = Path(__file__).resolve().parents[2]
+    configuration = Config(str(backend / "alembic.ini"))
+    configuration.set_main_option("script_location", str(backend / "alembic"))
+    expected_head = ScriptDirectory.from_config(configuration).get_current_head()
+    assert expected_head
     maintenance = target = None
     if dialect == "sqlite":
         url = "sqlite+aiosqlite:///" + (tmp_path / "fresh.db").as_posix()
@@ -47,7 +53,7 @@ def test_fresh_alembic_chain_and_repeat_head_have_one_live_number_index(tmp_path
             engine = create_engine(inspection_url)
             try:
                 with engine.connect() as db:
-                    assert db.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "037"
+                    assert db.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == expected_head
                     indexes = db.execute(text("PRAGMA index_list(students)")).all()
                     assert [row[1] for row in indexes if row[2] and row[3] != "pk"] == ["uq_students_org_student_number_live"]
                     assert db.execute(text("PRAGMA integrity_check")).scalar_one() == "ok"
@@ -58,7 +64,7 @@ def test_fresh_alembic_chain_and_repeat_head_have_one_live_number_index(tmp_path
             checked = subprocess.run([str(binaries / "psql.exe"), *common, "-d", name, "-At", "-c", sql],
                 capture_output=True, text=True, timeout=30, check=False)
             assert checked.returncode == 0, checked.stderr
-            assert json.loads(checked.stdout) == {"revision": "037", "indexes": 1, "global_unique": 0}
+            assert json.loads(checked.stdout) == {"revision": expected_head, "indexes": 1, "global_unique": 0}
     finally:
         if maintenance and target:
             binaries, common, _ = maintenance

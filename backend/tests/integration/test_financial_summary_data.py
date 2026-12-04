@@ -5,10 +5,9 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import selectinload
 
 from app.core.dates import school_datetime, school_today
-from app.infrastructure.models.models import Branch, Debt, DebtStatus, DebtType, Payment, PaymentMethod, Student, User
+from app.infrastructure.models.models import Branch, Debt, DebtStatus, DebtType, Payment, PaymentMethod, Student
 from test_finance_compatibility import finance_client, auth  # noqa: F401
 from test_material_files import materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
@@ -99,9 +98,6 @@ async def test_finance_summary_respects_staff_branch_boundary(finance_client):
             db.add(Payment(organization_id=data["org"].id, branch_id=person.branch_id, student_id=person.id,
                 debt_id=row.id, amount=Decimal(amount) / 4, payment_method=PaymentMethod.CASH,
                 payment_date=datetime.now(UTC), status="completed", received_by=data["accountant"].id))
-        staff = (await db.execute(select(User).options(selectinload(User.branches))
-            .where(User.id == data["accountant"].id))).scalar_one()
-        staff.branches = [data["branch"]]
         await db.commit()
     reply = await client.get("/api/ai/payment-forecast", headers=auth(data["accountant"]))
     assert reply.status_code == 200, reply.text
@@ -209,9 +205,5 @@ async def test_explicit_finance_branch_is_validated_and_never_ignored(finance_cl
         assert denied.status_code in (403, 404), denied.text
     assert (await client.get("/api/ai/payment-forecast", headers=auth(data["accountant"]),
         params={"branch_id": "not-a-uuid"})).status_code == 422
-    async with sessions() as db:
-        staff = (await db.execute(select(User).options(selectinload(User.branches))
-            .where(User.id == data["accountant"].id))).scalar_one()
-        staff.branches = [data["branch"]]; await db.commit()
     denied = await client.get("/api/ai/payment-forecast", headers=auth(data["accountant"]), params={"branch_id": str(second.id)})
     assert denied.status_code in (403, 404), denied.text

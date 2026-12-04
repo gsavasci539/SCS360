@@ -42,9 +42,17 @@ async def test_parent_appointment_options_creation_replay_and_cancellation(mater
     replay = await client.post(route + "/request", headers=auth, json=payload)
     assert replay.status_code == 200 and replay.json()["data"] == created.json()["data"]
     assert (await client.post(route + "/request", headers=auth, json={**payload, "parent_note": "Different"})).status_code == 409
-    rows = (await client.get(route, headers=auth, params={"branch_id": str(fixture["branch"].id)})).json()["data"]
+    branch = {"branch_id": str(fixture["branch"].id)}
+    response = await client.get(route, headers=auth, params=branch)
+    assert response.status_code == 200, response.text
+    rows = response.json()["data"]
     rows = rows["items"] if isinstance(rows, dict) else rows
     assert len(rows) == 1 and rows[0]["id"] == key and rows[0]["appointment_time"] == "14:00"
+    scoped_options = await client.get(route + "/options", headers=auth, params=branch)
+    assert scoped_options.status_code == 200 and scoped_options.json()["data"]["total"] == 2
+    for path in (route, route + "/options"):
+        outside = await client.get(path, headers=auth, params={"branch_id": str(fixture["other_branch"].id)})
+        assert outside.status_code == 404
     assert (await client.patch(f"{route}/{key}/status", headers=auth, json={"status": "APPROVED"})).status_code == 403
     assert (await client.delete(f"{route}/{key}", headers=auth)).status_code == 403
     cancelled = await client.patch(f"{route}/{key}/status", headers=auth, json={"status": "CANCELLED"})

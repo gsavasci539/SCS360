@@ -82,7 +82,7 @@ async def list_homework(page: int = Query(1, ge=1), page_size: int = Query(20, g
 @router.get("/classes")
 async def homework_classes(branch_id: UUID | None = None, tenant: TenantContext = Depends(PermissionChecker("homework.read", "homework.write")),
     db: AsyncSession = Depends(get_db, scope="function")):
-    rows = (await db.execute(select(ClassRoom).where(ClassRoom.id.in_(homework_service.class_scope(tenant, branch_id)))
+    rows = (await db.execute(select(ClassRoom).where(ClassRoom.id.in_(homework_service.class_scope(db, tenant, branch_id)))
         .order_by(ClassRoom.name, ClassRoom.id))).scalars()
     return success_response([{"id": str(row.id), "name": row.name,
         "branch_id": str(row.branch_id) if row.branch_id else None} for row in rows])

@@ -26,6 +26,7 @@ async def test_branch_ledger_pages_and_detail_share_real_labels(finance_client):
         db.add(second); await db.flush()
         rows = [debt(child, data["accountant"]) for _ in range(102)]
         db.add_all([*rows, debt(second, data["accountant"]), debt(data["stranger"], data["accountant"])])
+        db.add(UserBranch(user_id=data["accountant"].id, branch_id=branch.id))
         await db.commit()
     seen = []
     for page, length in ((1, 100), (2, 2)):
@@ -49,7 +50,9 @@ async def test_branch_ledger_pages_and_detail_share_real_labels(finance_client):
     assert denied.status_code == 404
     assert (await client.get("/api/debts", headers=auth(data["user"]))).status_code == 403
     async with sessions() as db:
-        db.add(UserBranch(user_id=data["accountant"].id, branch_id=data["branch"].id)); await db.commit()
+        secondary_membership = await db.get(UserBranch, (data["accountant"].id, branch.id))
+        await db.delete(secondary_membership)
+        await db.commit()
     restricted = await client.get("/api/debts", headers=auth(data["accountant"]), params={"branch_id": str(branch.id)})
     assert restricted.status_code == 404
     restricted_all = await client.get("/api/debts", headers=auth(data["accountant"]), params={"page_size": 100})

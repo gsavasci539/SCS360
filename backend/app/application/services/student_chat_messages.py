@@ -120,7 +120,7 @@ async def history(db, thread, actor_id, *, limit=None, before_id=None):
     if paged:
         query = query.order_by(ChatMessage.sent_at.desc(), ChatMessage.id.desc()).limit(limit or 50)
     else:
-        query = query.order_by(ChatMessage.sent_at)
+        query = query.order_by(ChatMessage.sent_at, ChatMessage.id)
     rows = list((await db.execute(query)).all())
     if paged:
         rows.reverse()

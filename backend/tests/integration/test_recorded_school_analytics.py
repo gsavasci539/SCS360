@@ -2,6 +2,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi.routing import APIRoute
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,7 +35,7 @@ def auth(data):
 @pytest.mark.parametrize("path,name", [(PATHS[0], "get_organization_health"), (PATHS[1], "get_student_performance_trends")])
 def test_school_metrics_have_one_canonical_handler(path, name):
     raw = [r for r in ai_analytics.router.routes if r.path == path and "GET" in r.methods]
-    active = [r for r in router_registry.router.routes if r.path == path and "GET" in r.methods]
+    active = [r for r in router_registry.router.routes if isinstance(r, APIRoute) and r.path == path and "GET" in r.methods]
     assert len(raw) == len(active) == 1
     assert active[0].endpoint is getattr(ai_analytics, name)
 

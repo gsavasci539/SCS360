@@ -169,10 +169,19 @@ async def require_leave_staff_scope(db, tenant, staff_id):
 
 async def class_schedule(db, tenant, class_id, data=None):
     from app.application.services.homework_service import class_scope
-    classroom = await BaseRepository(db, tenant).get_by_id(identifier(class_id), ClassRoom, for_update=data is not None)
-    if uses_relationship_scope(tenant):
-        allowed = (await db.execute(class_scope(tenant).where(ClassRoom.id == classroom.id))).scalar_one_or_none()
-        if allowed is None:
+    classroom_id = identifier(class_id)
+    relationship_scope = uses_relationship_scope(tenant)
+    if relationship_scope and tenant.has_teacher_role:
+        query = select(ClassRoom).where(ClassRoom.id == classroom_id, ClassRoom.deleted_at.is_(None),
+            ClassRoom.id.in_(class_scope(db, tenant)))
+        if data is not None:
+            query = query.with_for_update()
+        classroom = await db.scalar(query)
+        if classroom is None:
+            raise ForbiddenException("Bu sınıfın programına erişiminiz yok")
+    else:
+        classroom = await BaseRepository(db, tenant).get_by_id(classroom_id, ClassRoom, for_update=data is not None)
+        if relationship_scope and await db.scalar(class_scope(db, tenant).where(ClassRoom.id == classroom_id)) is None:
             raise ForbiddenException("Bu sınıfın programına erişiminiz yok")
     record = (await db.execute(select(OperationalRecord).where(OperationalRecord.kind == "CLASS_SCHEDULE",
         OperationalRecord.class_id == classroom.id))).scalar_one_or_none()

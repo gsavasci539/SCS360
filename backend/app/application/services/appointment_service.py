@@ -5,9 +5,10 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_, select
 
-from app.core.exceptions import ConflictException, ForbiddenException, ValidationException
+from app.core.exceptions import ConflictException, ForbiddenException, NotFoundException, ValidationException
 from app.core.responses import paginate
 from app.core.student_access import accessible_student_ids, require_student_access, require_teacher_for_student, uses_relationship_scope
+from app.core.tenant_guard import scope_filters
 from app.infrastructure.models.models import Appointment, Branch, ClassRoom, ClassroomAssignment, ClassTeacher, Role, Student, StudentTeacherAssignment, User
 from app.infrastructure.repositories.base import BaseRepository
 from app.application.services.operations_service import identifier
@@ -17,13 +18,19 @@ def school_time(value):
     return (value.replace(tzinfo=UTC) if value.tzinfo is None else value).astimezone(ZoneInfo("Europe/Istanbul"))
 
 
+async def require_appointment_branch(db, tenant, branch_id):
+    branches, _, _, _ = scope_filters(tenant, db.info.get("accessible_student_ids"))
+    if await db.scalar(branches.where(Branch.__table__.c.id == branch_id)) is None:
+        raise NotFoundException()
+
+
 async def records(db, tenant, status=None, mine=False, branch_id=None):
     repo = BaseRepository(db, tenant)
     query = select(Appointment, Student, User).join(Student, Student.id == Appointment.student_id).join(User, User.id == Appointment.teacher_id)
     query = repo._branch_filter(repo._org_filter(query, Appointment), Student)
     query = query.where(Appointment.deleted_at.is_(None))
     if branch_id is not None:
-        await repo.require_related(branch_id, Branch)
+        await require_appointment_branch(db, tenant, branch_id)
         query = query.where(Student.branch_id == branch_id)
     if status:
         query = query.where(Appointment.status == status.upper())
@@ -48,7 +55,7 @@ async def records(db, tenant, status=None, mine=False, branch_id=None):
 async def options(db, tenant, student_id, branch_id, page, page_size):
     repo = BaseRepository(db, tenant)
     if branch_id is not None:
-        await repo.require_related(branch_id, Branch)
+        await require_appointment_branch(db, tenant, branch_id)
     if student_id is None:
         query = repo._branch_filter(repo._org_filter(select(Student), Student), Student)
         query = query.where(Student.deleted_at.is_(None))
