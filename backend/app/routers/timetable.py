@@ -12,8 +12,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, and_, or_, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.services.homework_service import class_scope
 from app.core.database import get_db
-from app.infrastructure.models.models import ClassRoom as Class
+from app.core.exceptions import ForbiddenException, NotFoundException
+from app.core.student_access import accessible_student_ids, uses_relationship_scope
+from app.infrastructure.models.models import ClassRoom as Class, Student
 from app.core.responses import success_response
 from app.core.permissions import PermissionChecker
 from app.core.tenant import TenantContext
@@ -22,6 +25,49 @@ from app.domain.entities import (
 )
 
 router = APIRouter(prefix="/api/timetable", tags=["Timetable"])
+
+
+async def timetable_classes(db: AsyncSession, tenant: TenantContext):
+    if tenant.organization_id is None:
+        raise ForbiddenException("Ders programı için kurum çalışma alanı seçin")
+    query = class_scope(db, tenant)
+    if uses_relationship_scope(tenant) and "parent" in tenant.role_slugs and not tenant.has_teacher_role:
+        student_ids = await accessible_student_ids(db, tenant) or set()
+        linked_classes = select(Student.class_id).where(
+            Student.id.in_(student_ids), Student.organization_id == tenant.organization_id,
+            Student.deleted_at.is_(None),
+        )
+        query = select(Class.id).where(Class.id.in_(linked_classes))
+    return query.where(Class.organization_id == tenant.organization_id, Class.deleted_at.is_(None))
+
+
+async def require_timetable_class(db: AsyncSession, tenant: TenantContext, class_id: UUID, *, lock=False):
+    visible = await timetable_classes(db, tenant)
+    query = select(Class).where(Class.id == class_id, Class.id.in_(visible))
+    if lock:
+        query = query.with_for_update()
+    classroom = await db.scalar(query)
+    if classroom is None:
+        raise NotFoundException("Sınıf bulunamadı")
+    return classroom
+
+
+async def require_class_assignment(db: AsyncSession, assignment_id: UUID | None, class_id: UUID):
+    if assignment_id is not None and await db.scalar(select(ClassroomAssignment.id).where(
+        ClassroomAssignment.id == assignment_id, ClassroomAssignment.class_id == class_id,
+        or_(ClassroomAssignment.teacher_id.is_(None), ClassroomAssignment.teacher_id.in_(
+            select(User.id).join(Class, Class.organization_id == User.organization_id).where(
+                Class.id == class_id, User.deleted_at.is_(None),
+            )
+        )),
+    )) is None:
+        raise NotFoundException("Sınıf ataması bulunamadı")
+
+
+def require_slot_catalog_admin(tenant: TenantContext):
+    # Slots have no tenant owner. Only platform administrators may change the shared catalog.
+    if not tenant.is_super_admin:
+        raise ForbiddenException("Ortak ders saati kataloğu yalnız platform yönetiminde değiştirilebilir")
 
 
 # ==================== Schemas ====================
@@ -136,6 +182,7 @@ async def create_timetable_slot(
     tenant: TenantContext = Depends(PermissionChecker("timetable.write"))
 ):
     """Create a new timetable slot"""
+    require_slot_catalog_admin(tenant)
     # Validate time format
     try:
         start_time = datetime.strptime(slot.start_time, "%H:%M").time()
@@ -174,6 +221,7 @@ async def delete_timetable_slot(
     tenant: TenantContext = Depends(PermissionChecker("timetable.write"))
 ):
     """Delete a timetable slot"""
+    require_slot_catalog_admin(tenant)
     result = await db.execute(
         select(TimetableSlot).where(TimetableSlot.id == slot_id)
     )
@@ -196,6 +244,7 @@ async def update_timetable_slot(
     tenant: TenantContext = Depends(PermissionChecker("timetable.write"))
 ):
     """Update a timetable slot"""
+    require_slot_catalog_admin(tenant)
     result = await db.execute(
         select(TimetableSlot).where(TimetableSlot.id == slot_id)
     )
@@ -241,7 +290,8 @@ async def get_classroom_assignments(
     tenant: TenantContext = Depends(PermissionChecker("timetable.read"))
 ):
     """Get classroom assignments"""
-    query = select(ClassroomAssignment)
+    visible = await timetable_classes(db, tenant)
+    query = select(ClassroomAssignment).where(ClassroomAssignment.class_id.in_(visible))
     
     if class_id:
         query = query.where(ClassroomAssignment.class_id == class_id)
@@ -255,6 +305,7 @@ async def get_classroom_assignments(
     for assignment in assignments:
         # Get class name
         class_name = None
+        cls = None
         if assignment.class_id:
             class_result = await db.execute(
                 select(Class).where(Class.id == assignment.class_id)
@@ -265,9 +316,13 @@ async def get_classroom_assignments(
         
         # Get teacher name
         teacher_name = None
-        if assignment.teacher_id:
+        teacher = None
+        if assignment.teacher_id and cls is not None:
             teacher_result = await db.execute(
-                select(User).where(User.id == assignment.teacher_id)
+                select(User).where(
+                    User.id == assignment.teacher_id, User.organization_id == cls.organization_id,
+                    User.deleted_at.is_(None),
+                )
             )
             teacher = teacher_result.scalar_one_or_none()
             if teacher:
@@ -277,7 +332,7 @@ async def get_classroom_assignments(
             "id": str(assignment.id),
             "class_id": str(assignment.class_id),
             "class_name": class_name,
-            "teacher_id": str(assignment.teacher_id) if assignment.teacher_id else None,
+            "teacher_id": str(teacher.id) if teacher else None,
             "teacher_name": teacher_name,
             "subject_id": str(assignment.subject_id) if assignment.subject_id else None,
             "room_number": assignment.room_number,
@@ -296,6 +351,12 @@ async def create_classroom_assignment(
     tenant: TenantContext = Depends(PermissionChecker("timetable.write"))
 ):
     """Create a new classroom assignment"""
+    classroom = await require_timetable_class(db, tenant, assignment.class_id)
+    if assignment.teacher_id is not None and await db.scalar(select(User.id).where(
+        User.id == assignment.teacher_id, User.organization_id == classroom.organization_id,
+        User.deleted_at.is_(None),
+    )) is None:
+        raise NotFoundException("Öğretmen bulunamadı")
     new_assignment = ClassroomAssignment(
         class_id=assignment.class_id,
         teacher_id=assignment.teacher_id,
@@ -330,6 +391,7 @@ async def get_class_timetable(
     tenant: TenantContext = Depends(PermissionChecker("timetable.read"))
 ):
     """Get timetable for a specific class"""
+    classroom = await require_timetable_class(db, tenant, class_id)
     query = select(Timetable).where(
         and_(
             Timetable.class_id == class_id,
@@ -351,12 +413,14 @@ async def get_class_timetable(
         slot = slot_result.scalar_one_or_none()
         
         # Get classroom assignment details
+        assignment = None
         teacher_name = None
         room_number = None
         if timetable.classroom_assignment_id:
             assignment_result = await db.execute(
                 select(ClassroomAssignment).where(
-                    ClassroomAssignment.id == timetable.classroom_assignment_id
+                    ClassroomAssignment.id == timetable.classroom_assignment_id,
+                    ClassroomAssignment.class_id == classroom.id,
                 )
             )
             assignment = assignment_result.scalar_one_or_none()
@@ -364,30 +428,26 @@ async def get_class_timetable(
                 room_number = assignment.room_number
                 if assignment.teacher_id:
                     teacher_result = await db.execute(
-                        select(User).where(User.id == assignment.teacher_id)
+                        select(User).where(
+                            User.id == assignment.teacher_id, User.organization_id == classroom.organization_id,
+                            User.deleted_at.is_(None),
+                        )
                     )
                     teacher = teacher_result.scalar_one_or_none()
                     if teacher:
                         teacher_name = f"{teacher.first_name} {teacher.last_name}"
         
-        # Get class name
-        class_result = await db.execute(
-            select(Class).where(Class.id == timetable.class_id)
-        )
-        cls = class_result.scalar_one_or_none()
-        class_name = cls.name if cls else None
-        
         enriched_timetables.append({
             "id": str(timetable.id),
             "class_id": str(timetable.class_id),
-            "class_name": class_name,
+            "class_name": classroom.name,
             "slot_id": str(timetable.slot_id),
             "slot_day": slot.day if slot else None,
             "slot_start_time": slot.start_time.strftime("%H:%M") if slot else None,
             "slot_end_time": slot.end_time.strftime("%H:%M") if slot else None,
-            "classroom_assignment_id": str(timetable.classroom_assignment_id) if timetable.classroom_assignment_id else None,
+            "classroom_assignment_id": str(assignment.id) if assignment else None,
             "teacher_name": teacher_name,
-            "subject_id": str(timetable.classroom_assignment_id) if timetable.classroom_assignment_id else None,
+            "subject_id": str(assignment.subject_id) if assignment and assignment.subject_id else None,
             "room_number": room_number,
             "academic_year": timetable.academic_year,
             "semester": timetable.semester,
@@ -408,9 +468,18 @@ async def get_teacher_timetable(
     tenant: TenantContext = Depends(PermissionChecker("timetable.read"))
 ):
     """Get timetable for a specific teacher"""
+    visible = await timetable_classes(db, tenant)
+    if uses_relationship_scope(tenant) and tenant.has_teacher_role and tenant.user_id != teacher_id:
+        raise ForbiddenException("Öğretmen programı için yetkiniz yok")
+    if await db.scalar(select(User.id).where(
+        User.id == teacher_id, User.organization_id == tenant.organization_id, User.deleted_at.is_(None),
+    )) is None:
+        raise NotFoundException("Öğretmen bulunamadı")
     # Get classroom assignments for this teacher
     assignment_result = await db.execute(
-        select(ClassroomAssignment).where(ClassroomAssignment.teacher_id == teacher_id)
+        select(ClassroomAssignment).where(
+            ClassroomAssignment.teacher_id == teacher_id, ClassroomAssignment.class_id.in_(visible),
+        )
     )
     assignments = assignment_result.scalars().all()
     
@@ -423,6 +492,10 @@ async def get_teacher_timetable(
     query = select(Timetable).where(
         and_(
             Timetable.classroom_assignment_id.in_(assignment_ids),
+            Timetable.class_id.in_(visible),
+            Timetable.classroom_assignment_id.in_(select(ClassroomAssignment.id).where(
+                ClassroomAssignment.class_id == Timetable.class_id,
+            )),
             Timetable.academic_year == academic_year,
             Timetable.semester == semester,
             Timetable.is_active == True
@@ -470,6 +543,12 @@ async def bulk_save_timetable(
     tenant: TenantContext = Depends(PermissionChecker("timetable.write"))
 ):
     """Bulk save timetable entries with conflict checking"""
+    for class_id in sorted({entry.class_id for entry in request.entries}):
+        await require_timetable_class(db, tenant, class_id, lock=True)
+    for entry in request.entries:
+        await require_class_assignment(db, entry.classroom_assignment_id, entry.class_id)
+        if await db.get(TimetableSlot, entry.slot_id) is None:
+            raise NotFoundException("Ders saati bulunamadı")
     conflicts = []
     
     for entry in request.entries:
@@ -477,7 +556,7 @@ async def bulk_save_timetable(
         conflict = await check_conflict(
             db, entry.class_id, entry.slot_id, 
             entry.classroom_assignment_id, 
-            request.academic_year, request.semester
+            request.academic_year, request.semester, tenant.organization_id
         )
         
         if conflict:
@@ -541,8 +620,12 @@ async def check_timetable_conflict(
     tenant: TenantContext = Depends(PermissionChecker("timetable.read"))
 ):
     """Check for timetable conflicts"""
+    await require_timetable_class(db, tenant, class_id)
+    await require_class_assignment(db, classroom_assignment_id, class_id)
+    if await db.get(TimetableSlot, slot_id) is None:
+        raise NotFoundException("Ders saati bulunamadı")
     conflict = await check_conflict(
-        db, class_id, slot_id, classroom_assignment_id, academic_year, semester
+        db, class_id, slot_id, classroom_assignment_id, academic_year, semester, tenant.organization_id
     )
     
     if conflict:
@@ -566,8 +649,9 @@ async def delete_timetable_entry(
     tenant: TenantContext = Depends(PermissionChecker("timetable.write"))
 ):
     """Delete a timetable entry"""
+    visible = await timetable_classes(db, tenant)
     result = await db.execute(
-        select(Timetable).where(Timetable.id == timetable_id)
+        select(Timetable).where(Timetable.id == timetable_id, Timetable.class_id.in_(visible))
     )
     timetable = result.scalar_one_or_none()
     
@@ -588,7 +672,8 @@ async def check_conflict(
     slot_id: UUID,
     classroom_assignment_id: Optional[UUID],
     academic_year: str,
-    semester: str
+    semester: str,
+    organization_id: UUID | None,
 ) -> Optional[dict]:
     """Check for timetable conflicts"""
     conflicts = []
@@ -605,7 +690,7 @@ async def check_conflict(
             )
         )
     )
-    if class_conflict.scalar_one_or_none():
+    if class_conflict.scalars().first():
         conflicts.append({
             "type": "CLASS_CONFLICT",
             "message": "Class already has a lesson at this time slot"
@@ -615,7 +700,8 @@ async def check_conflict(
     if classroom_assignment_id:
         assignment_result = await db.execute(
             select(ClassroomAssignment).where(
-                ClassroomAssignment.id == classroom_assignment_id
+                ClassroomAssignment.id == classroom_assignment_id,
+                ClassroomAssignment.class_id == class_id,
             )
         )
         assignment = assignment_result.scalar_one_or_none()
@@ -630,13 +716,16 @@ async def check_conflict(
                             )
                         ),
                         Timetable.slot_id == slot_id,
+                        Timetable.class_id.in_(select(Class.id).where(
+                            Class.organization_id == organization_id, Class.deleted_at.is_(None),
+                        )),
                         Timetable.academic_year == academic_year,
                         Timetable.semester == semester,
                         Timetable.is_active == True
                     )
                 )
             )
-            if teacher_conflict.scalar_one_or_none():
+            if teacher_conflict.scalars().first():
                 conflicts.append({
                     "type": "TEACHER_CONFLICT",
                     "message": "Teacher is already assigned at this time slot"
