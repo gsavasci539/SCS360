@@ -233,7 +233,7 @@ async def persist_message(db, tenant, message: ChatMessageCreate, upload: Messag
         prior = (await db.execute(saved_query)).first()
         if prior:
             return replay(prior._mapping)
-    sender_role = "TEACHER" if "teacher" in tenant.role_slugs else "PARENT" if "parent" in tenant.role_slugs else "STAFF"
+    sender_role = "TEACHER" if tenant.has_teacher_role else "PARENT" if "parent" in tenant.role_slugs else "STAFF"
     new_message = ChatMessageModel(
         organization_id=tenant.organization_id,
         branch_id=branch_id,

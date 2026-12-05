@@ -13,7 +13,7 @@ from app.core.student_access import uses_relationship_scope
 from app.core.teaching import teacher_class_condition
 
 
-def scope_filters(tenant, student_ids):
+def scope_filters(tenant, student_ids, *, branch_id=None):
     tables = Base.metadata.tables
     branches, students, classes, users = [tables[name] for name in ("branches", "students", "classes", "users")]
     branch_query = select(branches.c.id).where(branches.c.organization_id == tenant.organization_id, branches.c.deleted_at.is_(None))
@@ -33,6 +33,8 @@ def scope_filters(tenant, student_ids):
         else:
             # An empty assignment set is not an implicit institution-wide grant.
             branch_query = branch_query.where(False)
+    if branch_id is not None:
+        branch_query = branch_query.where(branches.c.id == branch_id)
     student_query = select(students.c.id).where(students.c.organization_id == tenant.organization_id,
         students.c.branch_id.in_(branch_query), students.c.deleted_at.is_(None))
     if student_ids is not None:

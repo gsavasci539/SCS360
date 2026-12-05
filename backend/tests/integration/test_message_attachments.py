@@ -17,12 +17,15 @@ def auth(user):
     return {"Authorization": "Bearer " + create_access_token(user.id)}
 
 
-async def test_private_attachment_is_verified_once_and_shared_only_with_scoped_participants(materials_client):
+@pytest.mark.parametrize("teacher_role,branch_membership", [("teacher", True), ("teacher2", False)])
+async def test_private_attachment_is_verified_once_and_shared_only_with_scoped_participants(materials_client, teacher_role, branch_membership):
     client, sessions, fixture = materials_client
     teacher, parent, branch, organization = (fixture[key] for key in ("teacher", "user", "branch", "org"))
     async with sessions() as db:
         permission = await db.scalar(select(Permission).where(Permission.code == "messaging.read"))
         parent_role = await db.scalar(select(Role).where(Role.organization_id == organization.id, Role.slug == "parent"))
+        staff_role = await db.scalar(select(Role).where(Role.organization_id == organization.id, Role.slug == "teacher"))
+        staff_role.slug = teacher_role
         await db.refresh(parent_role, ["permissions"])
         parent_role.permissions.append(permission)
         read_role = Role(name="Reader", slug="attachment-test-reader", organization_id=organization.id, permissions=[permission])
@@ -31,11 +34,9 @@ async def test_private_attachment_is_verified_once_and_shared_only_with_scoped_p
         other_branch = Branch(name="Sibling", organization_id=organization.id)
         db.add_all([read_role, other_user, other_branch])
         await db.flush()
-        db.add_all([
-            UserRole(user_id=other_user.id, role_id=read_role.id),
-            UserBranch(user_id=teacher.id, branch_id=branch.id),
-            UserBranch(user_id=parent.id, branch_id=branch.id),
-        ])
+        db.add(UserRole(user_id=other_user.id, role_id=read_role.id))
+        if branch_membership:
+            db.add_all([UserBranch(user_id=user.id, branch_id=branch.id) for user in (teacher, parent)])
         await db.commit()
 
     base = "/api/messages"
@@ -48,6 +49,7 @@ async def test_private_attachment_is_verified_once_and_shared_only_with_scoped_p
     ))
     assert first.status_code == second.status_code == 200, (first.text, second.text)
     row = first.json()["data"]
+    assert row["sender_role"] == "TEACHER"
     route = f"{base}/{identifier}/attachment"
     assert row == second.json()["data"]
     assert (row["id"], row["content"], row["attachment_url"], row["attachment_name"], row["attachment_sha256"]) == (
@@ -72,6 +74,34 @@ async def test_private_attachment_is_verified_once_and_shared_only_with_scoped_p
         assert await db.scalar(select(func.count()).select_from(ChatMessage)) == 1
     private_files = [path for path in Path(get_settings().PRIVATE_UPLOAD_DIR).rglob("*") if path.is_file()]
     assert len(private_files) == 1 and private_files[0].read_bytes() == content
+
+
+async def test_institution_wide_message_reader_respects_an_explicit_branch(materials_client):
+    client, sessions, fixture = materials_client
+    branch, parent = fixture["branch"], fixture["user"]
+    async with sessions() as db:
+        permission = await db.scalar(select(Permission).where(Permission.code == "messaging.read"))
+        role = Role(name="Synthetic administrator", slug="org_admin", organization_id=branch.organization_id,
+            permissions=[permission])
+        admin = User(email="message-admin@example.invalid", password_hash="unused",
+            first_name="Synthetic", last_name="Admin", organization_id=branch.organization_id, roles=[role])
+        second_branch = Branch(name="Synthetic second message branch", organization_id=branch.organization_id)
+        db.add_all([admin, second_branch])
+        await db.flush()
+        first, second = [ChatMessage(sender_id=admin.id, recipient_id=parent.id,
+            organization_id=branch.organization_id, branch_id=branch_id, content="Synthetic message")
+            for branch_id in (branch.id, second_branch.id)]
+        db.add_all([first, second])
+        await db.commit()
+
+    route = f"/api/messages/conversation/{parent.id}"
+    for selected, expected in ((branch.id, first.id), (second_branch.id, second.id)):
+        response = await client.get(route, headers=auth(admin), params={"branch_id": str(selected)})
+        assert response.status_code == 200, response.text
+        assert [message["id"] for message in response.json()["data"]] == [str(expected)]
+    institution = await client.get(route, headers=auth(admin))
+    assert institution.status_code == 200, institution.text
+    assert {message["id"] for message in institution.json()["data"]} == {str(first.id), str(second.id)}
 
 
 async def test_invalid_upload_and_caller_url_are_rejected_and_legacy_link_stays_private(materials_client, monkeypatch):

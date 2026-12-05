@@ -7,18 +7,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import ForbiddenException, NotFoundException
 from app.core.student_access import accessible_student_ids, parent_student_ids, uses_relationship_scope
 from app.core.tenant import TenantContext
+from app.core.tenant_guard import scope_filters
 from app.infrastructure.models.models import (
     Branch, ClassRoom, ClassTeacher, ClassroomAssignment, Parent, Student, StudentParent,
     StudentTeacherAssignment, User, UserBranch,
 )
-from app.infrastructure.repositories.base import BaseRepository
 
 
 async def message_branches(db: AsyncSession, tenant: TenantContext, branch_id: UUID | None) -> list[UUID]:
     if tenant.organization_id is None or tenant.is_super_admin:
         raise ForbiddenException("Mesajlaşmadan önce kurum seçin")
     if branch_id is not None:
-        await BaseRepository(db, tenant).get_by_id(branch_id, Branch)
+        branches, _, _, _ = scope_filters(tenant, db.info.get("accessible_student_ids"), branch_id=branch_id)
+        if await db.scalar(branches) is None:
+            raise NotFoundException()
         return [branch_id]
     return [] if tenant.has_institution_wide_branch_access else tenant.branch_ids
 

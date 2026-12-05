@@ -1,5 +1,4 @@
 """Read boundaries for existing participant conversations and newly scoped messages."""
-from dataclasses import replace
 from uuid import UUID
 
 from sqlalchemy import and_, case, or_, select
@@ -24,7 +23,7 @@ async def message_visibility(db: AsyncSession, tenant: TenantContext, branch_id:
     rows, threads, users = messages.c, ChatConversation.__table__.c, User.__table__.c
     partner = message_partner(actor)
     student_ids = await accessible_student_ids(db, tenant)
-    branches, students, classes, _ = scope_filters(replace(tenant, branch_ids=branch_ids), student_ids)
+    branches, students, classes, _ = scope_filters(tenant, student_ids, branch_id=branch_id)
     # Child-specific conversations require both a visible student and the
     # recorded participants. A platform actor can only participate in the
     # selected institution, even though their account belongs to the platform.
