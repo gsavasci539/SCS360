@@ -9,14 +9,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, and_, or_, func
+from sqlalchemy import select, and_, or_, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.services.homework_service import class_scope
 from app.core.database import get_db
 from app.core.exceptions import ForbiddenException, NotFoundException
 from app.core.student_access import accessible_student_ids, uses_relationship_scope
-from app.infrastructure.models.models import ClassRoom as Class, Student
+from app.infrastructure.models.models import ClassRoom as Class, Organization, Student
 from app.core.responses import success_response
 from app.core.permissions import PermissionChecker
 from app.core.tenant import TenantContext
@@ -543,6 +543,15 @@ async def bulk_save_timetable(
     tenant: TenantContext = Depends(PermissionChecker("timetable.write"))
 ):
     """Bulk save timetable entries with conflict checking"""
+    organization_id = tenant.organization_id
+    if request.entries:
+        if organization_id is None:
+            raise ForbiddenException("Ders programı için kurum çalışma alanı seçin")
+        # Serialize teacher availability checks across classes in the organization.
+        await db.execute(
+            update(Organization).where(Organization.id == organization_id)
+            .values(updated_at=Organization.updated_at)
+        )
     for class_id in sorted({entry.class_id for entry in request.entries}):
         await require_timetable_class(db, tenant, class_id, lock=True)
     for entry in request.entries:
@@ -550,35 +559,38 @@ async def bulk_save_timetable(
         if await db.get(TimetableSlot, entry.slot_id) is None:
             raise NotFoundException("Ders saati bulunamadı")
     conflicts = []
-    
+
     for entry in request.entries:
-        # Check for conflicts
+        existing_rows = (await db.scalars(select(Timetable).where(
+            Timetable.class_id == entry.class_id,
+            Timetable.slot_id == entry.slot_id,
+            Timetable.academic_year == request.academic_year,
+            Timetable.semester == request.semester,
+        ).limit(2))).all()
+        if len(existing_rows) > 1:
+            conflicts.append({
+                "entry": entry.model_dump(),
+                "conflict": {
+                    "type": "CLASS_CONFLICT",
+                    "message": "Multiple lessons already exist for this class and time slot",
+                },
+            })
+            continue
+
+        existing = existing_rows[0] if existing_rows else None
         conflict = await check_conflict(
-            db, entry.class_id, entry.slot_id, 
-            entry.classroom_assignment_id, 
-            request.academic_year, request.semester, tenant.organization_id
+            db, entry.class_id, entry.slot_id, entry.classroom_assignment_id,
+            request.academic_year, request.semester, organization_id,
+            exclude_timetable_id=existing.id if existing else None,
         )
-        
+
         if conflict:
             conflicts.append({
-                "entry": entry.dict(),
+                "entry": entry.model_dump(),
                 "conflict": conflict
             })
             continue
-        
-        # Create or update timetable entry
-        existing_result = await db.execute(
-            select(Timetable).where(
-                and_(
-                    Timetable.class_id == entry.class_id,
-                    Timetable.slot_id == entry.slot_id,
-                    Timetable.academic_year == request.academic_year,
-                    Timetable.semester == request.semester
-                )
-            )
-        )
-        existing = existing_result.scalar_one_or_none()
-        
+
         if existing:
             existing.classroom_assignment_id = entry.classroom_assignment_id
             existing.is_active = True
@@ -592,7 +604,8 @@ async def bulk_save_timetable(
                 is_active=True
             )
             db.add(new_timetable)
-    
+        await db.flush()
+
     await db.commit()
     
     if conflicts:
@@ -674,61 +687,48 @@ async def check_conflict(
     academic_year: str,
     semester: str,
     organization_id: UUID | None,
+    *,
+    exclude_timetable_id: UUID | None = None,
 ) -> Optional[dict]:
     """Check for timetable conflicts"""
-    conflicts = []
-    
-    # Check if class already has a class at this slot
-    class_conflict = await db.execute(
-        select(Timetable).where(
-            and_(
-                Timetable.class_id == class_id,
-                Timetable.slot_id == slot_id,
-                Timetable.academic_year == academic_year,
-                Timetable.semester == semester,
-                Timetable.is_active == True
-            )
-        )
+    candidates = select(Timetable.id).where(
+        Timetable.slot_id == slot_id,
+        Timetable.academic_year == academic_year,
+        Timetable.semester == semester,
+        Timetable.is_active.is_(True),
     )
-    if class_conflict.scalars().first():
-        conflicts.append({
+    if exclude_timetable_id is not None:
+        candidates = candidates.where(Timetable.id != exclude_timetable_id)
+
+    class_conflict = await db.scalar(
+        candidates.where(Timetable.class_id == class_id).limit(1)
+    )
+    if class_conflict is not None:
+        return {
             "type": "CLASS_CONFLICT",
-            "message": "Class already has a lesson at this time slot"
-        })
-    
-    # Check if teacher is already assigned at this slot
-    if classroom_assignment_id:
-        assignment_result = await db.execute(
-            select(ClassroomAssignment).where(
-                ClassroomAssignment.id == classroom_assignment_id,
-                ClassroomAssignment.class_id == class_id,
-            )
-        )
-        assignment = assignment_result.scalar_one_or_none()
-        
-        if assignment and assignment.teacher_id:
-            teacher_conflict = await db.execute(
-                select(Timetable).where(
-                    and_(
-                        Timetable.classroom_assignment_id.in_(
-                            select(ClassroomAssignment.id).where(
-                                ClassroomAssignment.teacher_id == assignment.teacher_id
-                            )
-                        ),
-                        Timetable.slot_id == slot_id,
-                        Timetable.class_id.in_(select(Class.id).where(
-                            Class.organization_id == organization_id, Class.deleted_at.is_(None),
-                        )),
-                        Timetable.academic_year == academic_year,
-                        Timetable.semester == semester,
-                        Timetable.is_active == True
-                    )
-                )
-            )
-            if teacher_conflict.scalars().first():
-                conflicts.append({
-                    "type": "TEACHER_CONFLICT",
-                    "message": "Teacher is already assigned at this time slot"
-                })
-    
-    return conflicts[0] if conflicts else None
+            "message": "Class already has a lesson at this time slot",
+        }
+
+    if classroom_assignment_id is None:
+        return None
+    teacher_id = await db.scalar(select(ClassroomAssignment.teacher_id).where(
+        ClassroomAssignment.id == classroom_assignment_id,
+        ClassroomAssignment.class_id == class_id,
+    ))
+    if teacher_id is None:
+        return None
+
+    teacher_assignments = select(ClassroomAssignment.id).where(ClassroomAssignment.teacher_id == teacher_id)
+    organization_classes = select(Class.id).where(
+        Class.organization_id == organization_id, Class.deleted_at.is_(None),
+    )
+    teacher_conflict = await db.scalar(candidates.where(
+        Timetable.classroom_assignment_id.in_(teacher_assignments),
+        Timetable.class_id.in_(organization_classes),
+    ).limit(1))
+    if teacher_conflict is not None:
+        return {
+            "type": "TEACHER_CONFLICT",
+            "message": "Teacher is already assigned at this time slot",
+        }
+    return None

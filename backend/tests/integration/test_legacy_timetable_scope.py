@@ -1,3 +1,4 @@
+from asyncio import gather
 from datetime import time
 from uuid import uuid4
 
@@ -83,3 +84,63 @@ async def test_legacy_batch_validates_assignments_before_writing(portal_db):
             BulkTimetableSave(academic_year="2026-2027", entries=[valid_entry]), db=db, tenant=operator,
         )
         assert accepted["data"]["has_conflicts"] is False
+
+
+async def test_legacy_batch_resaves_active_lesson_in_place(portal_db):
+    sessions, data = portal_db
+    operator = TenantContext(user_id=data["teacher"].id, organization_id=data["org"].id, role_slugs={"owner"})
+    async with sessions(autoflush=False) as db:
+        slot = TimetableSlot(day="WEDNESDAY", start_time=time(10), end_time=time(10, 40))
+        assignments = [
+            ClassroomAssignment(class_id=data["classroom"].id, teacher_id=operator.user_id, subject_id=uuid4())
+            for _ in range(2)
+        ]
+        db.add_all([slot, *assignments])
+        await db.commit()
+        entry = TimetableCreate(
+            class_id=data["classroom"].id, slot_id=slot.id, classroom_assignment_id=assignments[0].id,
+            academic_year="2026-2027",
+        )
+        batch = BulkTimetableSave(academic_year=entry.academic_year, entries=[entry])
+
+        assert (await bulk_save_timetable(batch, db=db, tenant=operator))["data"]["has_conflicts"] is False
+        saved_id = await db.scalar(select(Timetable.id))
+        assert (await bulk_save_timetable(batch, db=db, tenant=operator))["data"]["has_conflicts"] is False
+
+        entry.classroom_assignment_id = assignments[1].id
+        assert (await bulk_save_timetable(batch, db=db, tenant=operator))["data"]["has_conflicts"] is False
+        saved = (await db.scalars(select(Timetable))).one()
+        assert saved.id == saved_id
+        assert saved.classroom_assignment_id == assignments[1].id
+
+
+@pytest.mark.parametrize("separate_requests", [False, True])
+async def test_legacy_batch_preserves_teacher_conflicts_with_autoflush_disabled(portal_db, separate_requests):
+    sessions, data = portal_db
+    operator = TenantContext(user_id=data["teacher"].id, organization_id=data["org"].id, role_slugs={"owner"})
+    async with sessions(autoflush=False) as db:
+        slot = TimetableSlot(day="THURSDAY", start_time=time(10), end_time=time(10, 40))
+        assignments = [
+            ClassroomAssignment(class_id=data[key].id, teacher_id=operator.user_id, subject_id=uuid4())
+            for key in ("classroom", "other_class")
+        ]
+        db.add_all([slot, *assignments])
+        await db.commit()
+        entries = [
+            TimetableCreate(
+                class_id=assignment.class_id, slot_id=slot.id, classroom_assignment_id=assignment.id,
+                academic_year="2026-2027",
+            )
+            for assignment in assignments
+        ]
+
+    async def save(batch_entries):
+        async with sessions(autoflush=False) as db:
+            batch = BulkTimetableSave(academic_year="2026-2027", entries=batch_entries)
+            return (await bulk_save_timetable(batch, db=db, tenant=operator))["data"]
+
+    results = await gather(*(save([entry]) for entry in entries)) if separate_requests else [await save(entries)]
+    conflicts = [item["conflict"]["type"] for result in results for item in result["conflicts"]]
+    assert conflicts == ["TEACHER_CONFLICT"]
+    async with sessions() as db:
+        assert len((await db.scalars(select(Timetable.id))).all()) == 1
