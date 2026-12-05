@@ -100,6 +100,39 @@ async def test_teacher_sees_saved_class_schedule_on_the_school_day(teacher_day_c
     assert rows[0]["source"] == "CLASS_SCHEDULE"
 
 
+async def test_legacy_lesson_teacher_reads_own_schedule_and_performance_only(teacher_day_client):
+    client, sessions, data = teacher_day_client
+    await grant_teacher_permissions(sessions, "users.read", "academic.read")
+    async with sessions() as db:
+        role = await db.scalar(select(Role).where(Role.slug == "teacher"))
+        role.slug = "teacher2"
+        subject_teacher = User(organization_id=data["org"].id, first_name="Synthetic", last_name="Teacher",
+            password_hash="unused", email="schedule-teacher@example.invalid", roles=[role])
+        db.add(subject_teacher)
+        await db.flush()
+        classroom = data["classroom"]
+        db.add(ClassroomAssignment(class_id=classroom.id, teacher_id=subject_teacher.id, subject_id=uuid4()))
+        db.add(OperationalRecord(organization_id=data["org"].id, branch_id=data["branch"].id,
+            class_id=classroom.id, kind="CLASS_SCHEDULE", created_by=data["teacher"].id,
+            data={"schedule": [{"day": "MONDAY", "periods": []}]}))
+        db.add(AttendanceRecord(organization_id=data["org"].id, branch_id=data["branch"].id,
+            class_id=classroom.id, student_id=data["children"][0].id, attendance_date=date(2027, 1, 4),
+            status=AttendanceStatus.PRESENT, recorded_by=data["teacher"].id))
+        await db.commit()
+
+    headers = auth(subject_teacher)
+    schedule = await client.get(f"/api/teachers/{subject_teacher.id}/schedule", headers=headers)
+    assert schedule.status_code == 200, schedule.text
+    assert [row["class_id"] for row in schedule.json()["data"]] == [str(data["classroom"].id)]
+    performance = await client.get(f"/api/ai/teacher-performance/{subject_teacher.id}", headers=headers)
+    assert performance.status_code == 200, performance.text
+    assert performance.json()["data"]["average_attendance_rate"] == 100
+    colleague = data["teacher"].id
+    for path in (f"/api/teachers/{colleague}/schedule", f"/api/ai/teacher-performance/{colleague}"):
+        response = await client.get(path, headers=headers)
+        assert response.status_code == 403
+
+
 async def test_lesson_assigned_teacher_has_matching_class_student_parent_and_homework_access(teacher_day_client, monkeypatch):
     client, sessions, data = teacher_day_client
     monkeypatch.setattr(teacher_day_service, "school_today", lambda: date(2026, 11, 3))

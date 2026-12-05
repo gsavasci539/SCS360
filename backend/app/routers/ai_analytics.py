@@ -24,6 +24,7 @@ from app.application.services.daily_report_analysis import summarize_daily_repor
 from app.core.exceptions import AppException, ForbiddenException
 from app.core.permissions import PermissionChecker
 from app.core.responses import success_response, NotFoundException
+from app.core.teaching import teacher_class_condition
 from app.core.tenant import TenantContext
 from app.infrastructure.models.models import (
     Branch, Student, AttendanceRecord, Payment, Debt,
@@ -805,11 +806,12 @@ async def get_teacher_performance_analysis(
 ):
     from app.infrastructure.repositories.base import BaseRepository
     teacher = await BaseRepository(db, tenant).get_by_id(UUID(teacher_id), User)
-    if "teacher" in tenant.role_slugs and not tenant.is_super_admin and teacher.id != tenant.user_id:
-        from app.core.exceptions import ForbiddenException
+    if tenant.has_teacher_role and not tenant.is_super_admin and teacher.id != tenant.user_id:
         raise ForbiddenException()
-    classes = select(ClassRoom.id).where((ClassRoom.teacher_id == teacher.id) |
-        ClassRoom.id.in_(select(ClassTeacher.class_id).where(ClassTeacher.user_id == teacher.id)))
+    classes = select(ClassRoom.id).where(
+        ClassRoom.organization_id == teacher.organization_id, ClassRoom.deleted_at.is_(None),
+        teacher_class_condition(ClassRoom, teacher.id),
+    )
     grades = (await db.execute(select(Grade).where(Grade.class_id.in_(classes)))).scalars().all()
     attendance = (await db.execute(select(AttendanceRecord).where(AttendanceRecord.class_id.in_(classes)))).scalars().all()
     present = sum(1 for row in attendance if _status_value(row.status) == "PRESENT")

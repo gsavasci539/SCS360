@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 
 from app.core.exceptions import ConflictException, ForbiddenException, NotFoundException, ValidationException
 from app.core.student_access import uses_relationship_scope
+from app.core.teaching import teacher_class_condition
 from app.infrastructure.models.models import Branch, ClassRoom, Debt, DebtStatus, Expense, OperationalRecord, Payment, Role, User, UserStatus
 from app.infrastructure.repositories.base import BaseRepository
 
@@ -198,12 +199,12 @@ async def class_schedule(db, tenant, class_id, data=None):
 
 
 async def teacher_schedule(db, tenant, teacher_id):
-    from app.infrastructure.models.models import ClassTeacher
     teacher = await BaseRepository(db, tenant).get_by_id(identifier(teacher_id), User)
-    if uses_relationship_scope(tenant) and "teacher" in tenant.role_slugs and teacher.id != tenant.user_id:
+    if uses_relationship_scope(tenant) and tenant.has_teacher_role and teacher.id != tenant.user_id:
         raise ForbiddenException()
-    classes = (await db.execute(scoped(db, tenant, ClassRoom).where((ClassRoom.teacher_id == teacher.id) |
-        ClassRoom.id.in_(select(ClassTeacher.class_id).where(ClassTeacher.user_id == teacher.id))))).scalars().all()
+    classes = (await db.scalars(scoped(db, tenant, ClassRoom).where(
+        ClassRoom.deleted_at.is_(None), teacher_class_condition(ClassRoom, teacher.id),
+    ))).all()
     result = []
     for classroom in classes:
         for day in await class_schedule(db, tenant, classroom.id):
