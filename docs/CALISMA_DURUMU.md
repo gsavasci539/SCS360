@@ -1787,3 +1787,12 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - LAN ölçümünde API yanıtlarının dört güvenlik başlığını iki kez gönderdiği doğrulandı. Frontend Nginx bu başlıkları tekilleştiriyor ve API önbellek denetimini koruyor.
 - LAN oluşturucusu, bağlantının kaynak adresini açık özel IPv4 ağıyla sınırlıyor. API yönlendirmelerinde sabit HTTPS ana makine adresi kullanılıyor. Gizli dosya yolları engelleniyor. LAN Nginx erişim kayıtları zaman, istek kimliği, yöntem, durum ve süre ile sınırlı.
 - Dört oluşturucu testi ve Pi'de ayrı Nginx konteyneriyle aday yapılandırmanın sözdizimi kontrolü geçti. Backend, veritabanı ve Redis özel ağlarda kaldı. İlk denetimde sağlayıcı bayrakları kapalı ve ilgili anahtar dosyaları 0600 doğrulandı.
+
+### 6 Aralık 2026 — ImmuniWeb web güvenliği takibi (WIP)
+
+- Frontend React/React DOM 19.3.1'e sabitlendi; güncel advisory ile yüksek önem dereceli `cross-spawn` override'ı 7.1.1'e yükseltildi. Frontend `npm audit` 0 bilinen zafiyet bildirdi. İki Nginx CSP'sinden kullanılmayan Google Fonts ve iyzico iframe kaynak izinleri kaldırıldı; Compose Nginx imajı sürüm ve digest ile sabitlendi.
+- Oracle yayın betiği migration öncesi yerel TLS ön ucunda HSTS, CSP/frame-ancestors, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy ve sürüm gizlemeyi tekil başlıklarda doğrular; eksik/çakışan değerlerde fail-closed durur. Bash sözdizimi ve diff kontrolleri geçti. Oracle'da çalıştırılmadı; davranış fixture testi yapılmadı.
+- Salt-okunur canlı HTTPS HEAD: HTTP HTTPS'e 301 yöneliyor; ana sayfa HTTP/1.1 ve `nginx/1.18.0 (Ubuntu)` döndürüyor. `nosniff` var; HSTS/CSP/frame/referrer/permissions başlıkları yok. `/.well-known/security.txt`, `/gizlilik`, `/kvkk`, `/privacy-policy` 200 HTML SPA döndürüyor.
+- Cloudflare DNS-over-HTTPS DS sorgusunda doğrulanmış DS yok (Status 0, AD true, boş cevap); A cevabı 79.76.60.69 ve AD false. NS kayıtları Güzel Hosting ad sunucularını gösteriyor. DNSSEC ve WAF dış altyapı işidir.
+- Kaynak/API, mobil oturum veya kurulu APK değiştirilmedi; canlı deploy/Oracle preflight yapılmadı. Önceki SCS360 remote SHA `86e80855ce75b99b703c2d851b7e69a1214b3edd` doğrulandı.
+- Sonraki somut adım: TLS ingress güvenlik başlıklarını ve sunucu sürümü gizlemesini uygulayıp DNS sağlayıcısında DNSSEC imza/DS yayınını sağlamak. Ardından onaylı security.txt iletişim kanalı ve veri sorumlusu/KVKK bilgilerini site sahibinden temin etmek; bağımsız başlık/DNS ve açıklama kontrolleri geçmeden canlı güvenlik kabulü vermemek.

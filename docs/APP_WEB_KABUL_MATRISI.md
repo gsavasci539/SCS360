@@ -838,3 +838,10 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - **3 Aralık 2026, LAN test paketi ve Compose adres ayrımı.** Gerçek Compose ile backend'in önce başladığı koşuda backend ve iki vekil ayrı adresleri korudu. İzole Linux'ta yalnız HTTPS portu yayımlandı. Web çerezli ve Android bearer oturumları yerel HTTPS üzerinden geçti. Raspberry Pi ve fiziksel A26 kabulü ayrı.
 
 - **3 Aralık 2026, LAN HTTPS vekili güvenlik denetimi.** Yinelenen API güvenlik başlıkları giderildi. LAN yapılandırıcısının dört testi ve Pi'deki `nginx -t` aday kontrolü geçti. Vekil yalnız açık IPv4 alt ağını kabul edecek biçimde yapılandırıldı.
+
+## 6 Aralık 2026 — ImmuniWeb raporu takip durumu (WIP)
+
+- Kod: React/React DOM 19.3.1, `cross-spawn` 7.1.1; frontend npm advisory taraması 0 bilinen zafiyet. CSP aynı kaynağa daraltıldı. Compose Nginx imajı digest ile sabit. Oracle yayın betiği başlık ve sürüm gizlemesini migration öncesi kontrol eder; sözdizimi kontrolü geçti, davranış ve Oracle çalışma kabulü yapılmadı.
+- Canlı salt-okunur gözlem: HTTPS ana sayfası `nginx/1.18.0 (Ubuntu)`/HTTP 1.1; `nosniff` var, rapordaki diğer başlıklar yok. `security.txt` ve gizlilik/KVKK yolları gerçek içerik yerine SPA HTML'i döndürüyor. DS kaydı yok; NS kayıtları Güzel Hosting'i gösteriyor. Bunlar WIP gözlemdir, tam TLS veya WAF kabulü değildir.
+- Kapanış kanıtı: TLS ön uçta başlıkların dağıtım sonrası yeniden ölçümü; DNSSEC için DS ve doğrulanmış DNS yanıtı; WAF'ın etkin olduğuna dair sağlayıcı/kenar kanıtı; doğrulanmış security.txt iletişim adresi ve hukuk/işletme onaylı KVKK bildirimi. Wildcard CORS, uydurma iletişim veya eksik hukuki metin eklenmedi.
+- Oracle, canlı uygulama ve kurulu APK'ya dokunulmadı. Önceki remote SHA `86e80855ce75b99b703c2d851b7e69a1214b3edd`; sıradaki iş dış TLS/DNS/WAF yapılandırması ve doğrulanmış yasal/iletişim bilgileri sonrası bağımsız yeniden kabul.
