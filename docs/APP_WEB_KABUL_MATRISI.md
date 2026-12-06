@@ -857,3 +857,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Salt-okunur kod/doküman incelemesi ve güncel KVKK Kurumu kaynaklarıyla değerlendirme `docs/SECURITY_AND_KVKK_READINESS.md` dosyasına eklendi. KVKK/gizlilik sayfa route'u veya gerçek yayımlanmış metin, ilgili kişi başvuru süreci, amaç/dayanak/retention envanteri, çocuk/veli yetki modeli, silme-yedek imha kanıtı, alt işleyen/yurt dışı aktarım sözleşmesi ve ihlal müdahale tatbikatı kabul dosyasında yok.
 - Kurum TCKN'sinde bazı teknik korumalar mevcut; öğrenci sağlık alanları açık ORM kolonları ve SaaS üyelik isteği kimlik numarasını ödeme sağlayıcısına iletiyor. Bunlar tek başına hukuka aykırılık hükmü değildir; amaç, işleme şartı, erişim/saklama ve aktarım kanıtı olmadan uyum kabulü verilemez.
 - Kod sahibi tek başına veri sorumlusu adına hukuki dayanak, gerçek şirket bilgisi, saklama süresi veya sağlayıcı sözleşmesi uyduramaz. Bu nedenle sonuç **ret/açık**. Bu checkpoint'te test/build/canlı/Oracle/APK çalıştırılmadı.
+
+### 7 Aralık 2026 — Öğrenci sağlık notu API minimizasyonu (WIP)
+
+- Genel öğrenci listesi/detay yanıtı, kullanıcıda `health.read` olsa da `health_notes` alanını döndürmez; sağlık verileri ayrı `/api/health-records` yetki sınırında kalır.
+- Geçici SQLite hedefli test: **2 passed, 2 PostgreSQL varyantı skipped** (test DB bağlantısı sağlanmadı). Canlı/Oracle/kurulu APK ve gerçek öğrenci verisi kullanılmadı.
+- KVKK kabulü hâlâ **KABUL EDİLMEDİ**; diğer sağlık uçları, altyapı şifrelemesi, saklama/imha ve işletme/hukuk kanıtları ayrıca kapanmalıdır.

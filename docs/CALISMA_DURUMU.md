@@ -1811,3 +1811,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Kaynakta sağlık alanlarının açık model kolonları olduğu, uygulama-seviyesi alan şifrelemesinin görünmediği; gerçek disk/DB sağlayıcı şifreleme durumunun bilinmediği not edildi. Kurum TCKN'sinde ciphertext+keyed fingerprint ve audited reveal kontrolleri var; üyelik ödeme payload'ı kimlik/vergi numarasını sağlayıcıya iletiyor ve amaç/retention/aktarım sözleşmesi koddan kabul edilemiyor.
 - KVKK Kurumunun 2026/347 ilke kararı (aydınlatma ile gerekiyorsa açık rızanın ayrı düzenlenmesi), md. 9 güncel aktarım mekanizması ve ihlal bildirimi resmî kaynakları esas alındı. Test/build/live çalıştırılmadı; yalnız salt-okunur kaynak/doküman incelemesi. Canlı, Oracle, APK veya üretim verisi kullanılmadı.
 - Sıradaki adım kabulü işaretlemek değil; hukuk/veri sorumlusu sahibinden tüzel kişi, veri envanteri/amaç-dayanak-saklama onayı, başvuru kanalı, alt işleyen/bölge/sözleşme kanıtı ve VERBİS uygulanabilirlik kararı geldikten sonra eksik teknik işleri ve uçtan uca testleri yürütmek.
+
+### 7 Aralık 2026 — Öğrenci profilinde sağlık verisi minimizasyonu (WIP)
+
+- Genel `/api/students` listesi ve detay serializer'ı `health.read` yetkisi bulunsa bile `health_notes` döndürmüyor; sağlık verisinin ayrılmış `/api/health-records` erişim sınırı korunuyor. `health.write` ile yazma ve `students.write` ile adres/kayıt notu kontrolleri değişmedi.
+- Odaklı geçici SQLite doğrulaması: `backend/tests/integration/test_student_address.py` **2 passed, 2 skipped** (PostgreSQL varyantları için yerel test DB'si yok). Test ilk denemede fixture'da `health.read` izin satırı bulunmadığı için başarısız oldu; fixture'a izni ekleyerek düzeltildi, başarılı koşu tekrarlandı.
+- Bu, tek bir genel API yanıtı için kod düzeltmesi ve regresyon kanıtıdır; tam backend/KVKK kabulü değildir. Canlı/Oracle/kurulu APK kullanılmadı. Remote push ve SHA bu kayıt sonrasında eklenecek.

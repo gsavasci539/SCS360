@@ -90,8 +90,9 @@ def student_dict(s: Student, tenant: TenantContext) -> dict:
     }
     if tenant.has_permission("students.write"):
         data.update(address=s.address, notes=s.notes)
-    if tenant.has_permission("health.read"):
-        data["health_notes"] = s.health_notes
+    # A roster/profile response is not a health-record response. Keep legacy
+    # free-text medical notes out of student APIs even for users who may read
+    # structured health records through the dedicated health endpoints.
     return data
 
 

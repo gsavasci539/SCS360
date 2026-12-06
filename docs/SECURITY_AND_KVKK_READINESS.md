@@ -470,3 +470,9 @@ Bu inceleme kaynak ağacı ve önceki salt-okunur canlı gözlemle sınırlıdı
 - [Yurt dışına aktarım — 2024 md. 9 mekanizmaları](https://www.kvkk.gov.tr/Icerik/2053/Yurtdisina-Aktarim) ve [standart sözleşme bildirimi](https://www.kvkk.gov.tr/Icerik/8170/Yurt-Disina-Aktariminda-Kullanilacak-Standart-Sozlesmelerde-Dikkat-Edilmesi-Gereken-Hususlara-Iliskin-Kamuoyu-Duyurusu)
 - [İhlal bildirim usulü — Kurulun 2019/10 kararı](https://www.kvkk.gov.tr/Icerik/5362/Veri-Ihlali-Bildirimi)
 - [VERBİS bilgilendirmesi](https://www.kvkk.gov.tr/Icerik/4117/Veri-Sorumlulari-Sicili-Hakkinda-Bilgilendirme) ve [silme/yok etme/anonimleştirme Yönetmeliği](https://www.kvkk.gov.tr/Icerik/5441/KISISEL-VERILERIN-SILINMESI-YOK-EDILMESI-VEYA-ANONIM-HALE-GETIRILMESI-HAKKINDA-YONETMELIK)
+
+### 7 Aralık 2026 — Genel öğrenci profilinden sağlık notu çıkarıldı (WIP)
+
+- `/api/students` için etkin olan genel öğrenci serializer'ı, `health.read` iznine sahip kullanıcıya legacy serbest metin `health_notes` alanını da döndürüyordu. Sağlık bilgisi yalnız ayrı `/api/health-records` uçlarından okunmalı; genel öğrenci listesi/profili bu alanı artık hiçbir rolde döndürmüyor. Yazma işlemi `health.write` denetimini koruyor; adres ve kayıt notları da `students.write` ile sınırlı.
+- `backend/tests/integration/test_student_address.py`: geçici SQLite fixture'ında sağlık izni olan öğretmen oturumu ile sızıntı regresyonu eklendi. Son koşu **2 geçti, 2 PostgreSQL varyantı atlandı** (test DB bağlantısı yok). İlk koşudaki test-fixture izni eksikliği düzeltildi; üretim veya gerçek PostgreSQL kullanılmadı.
+- Kaynak kontrolü yalnız `student_dict` genel serializer'ına odaklandı. Diğer sağlık uçlarının izin/kapsam denetimleri, sağlık alanlarının DB/volume şifrelemesi ve saklama/imha kanıtları bu değişiklikle kabul edilmiş sayılmaz. KVKK genel kabul kararı **KABUL EDİLMEDİ** olarak kalır. Canlı, Oracle ve kurulu APK'ya dokunulmadı.

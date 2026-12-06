@@ -6,6 +6,7 @@ from uuid import UUID
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import inspect, text, select
+from sqlalchemy.orm import selectinload
 
 from test_saas_platform import platform_client  # noqa: F401
 from test_material_files import materials_client, headers  # noqa: F401
@@ -31,9 +32,24 @@ async def test_student_address_notes_and_enrollment_persist_and_private_fields_r
     assert read["address"] == "Güncellenen adres" and read["notes"] == "Güncellenen not" and read["enrollment_date"] == "2026-02-03"
     child_path = f'/api/students/{data["children"][0].id}'
     assert (await client.put(child_path, headers=auth, json={"address": body["address"], "notes": body["notes"], "health_notes": body["health_notes"]})).status_code == 200
+    async with sessions() as db:
+        teacher_role = (await db.execute(select(Role).where(
+            Role.organization_id == data["org"].id, Role.slug == "teacher"
+        ).options(selectinload(Role.permissions)))).scalar_one()
+        health_read = (await db.execute(select(Permission).where(Permission.code == "health.read"))).scalar_one_or_none()
+        if health_read is None:
+            health_read = Permission(code="health.read", name="Health record read", module="health")
+            db.add(health_read)
+            await db.flush()
+        if health_read not in teacher_role.permissions:
+            teacher_role.permissions.append(health_read)
+        await db.commit()
     teacher = await client.get(child_path, headers=headers(data["teacher"]))
     assert teacher.status_code == 200, teacher.text
-    assert not {"address", "notes", "health_notes"}.intersection(teacher.json()["data"])
+    # Health permission does not turn the general student profile into a
+    # medical-record endpoint. These fields stay on dedicated APIs only.
+    assert "health_notes" not in teacher.json()["data"]
+    assert not {"address", "notes"}.intersection(teacher.json()["data"])
     async with sessions() as db:
         read_permission = (await db.execute(select(Permission).where(Permission.code == "students.read"))).scalar_one()
         write_permission = Permission(code="students.write", name="Student registration", module="students")
