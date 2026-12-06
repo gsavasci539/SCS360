@@ -850,4 +850,4 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 - Nakit tahsilat/gider bekleyen işlemlerinde browser storage yalnız işlem UUID'sini tutar; eski v1 gider gövdeleri izinli açılışta UUID-only kayda geçirilir. Yeniden açılışta yeniden gönderimden önce aktör/kurum/şube kontrollü API durum sorgusu yapılır. Silinmiş gider ancak sunucuda doğrulanınca yeni UUID ile açılabilir; iptal/eksik tahsilat otomatik tekrarlanmaz.
 - Frontend odaklı testler 23 PASS; TypeScript üretim build'i PASS. Backend hedefli izole test sonucu 23 PASS, 23 PostgreSQL vakası test DB bağlantısı yokluğu nedeniyle SKIP. Canlı/provider/ödeme ve cihaz kabulü değildir.
-- Kaynak commit SHA push sonrasında devam kaydına eklenecek. Canlı TLS/DNSSEC/WAF ve doğrulanmış security.txt/KVKK metni dış kabul olarak açıktır.
+- Kaynak commit `dbab439779175c9b87d5b3fa39613d8f1549e43b` SCS360 `codex/source-sync-20261111` dalında `git ls-remote` ile doğrulandı. Canlı TLS/DNSSEC/WAF ve doğrulanmış security.txt/KVKK metni dış kabul olarak açıktır.
