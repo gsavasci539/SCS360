@@ -26,7 +26,7 @@ beforeEach(() => {
   account = { id: "cashier-a", email: "cash@test.invalid", first_name: "Cash", last_name: "Test", organization_id: "school-a", is_super_admin: false,
     permissions: ["finance.write"], branch_ids: [], roles: [] };
   permissions = new Set(["finance.read", "finance.write", "receipt.read"]); rows = [first, second];
-  vi.mocked(api.get).mockImplementation(async (path) => ({ data: { data: String(path).startsWith("/payments/debt-options") ? {
+  vi.mocked(api.get).mockImplementation(async (path) => ({ data: { data: String(path).startsWith("/payments/attempts/") ? { found: false } : String(path).startsWith("/payments/debt-options") ? {
     items: [{ id: debtId, name: "Deniz · Kalan 100.00 TL" }], selected: null, total: 1, total_pages: 1, page: 1, page_size: 50,
   } : path === "/debts" ? { items: [{ id: debtId, student_name: "Deniz", remaining_amount: "100.00" }], total: 1, total_pages: 1 } :
     { items: rows, total: rows.length, total_pages: 1, page: 1, page_size: 20 } } }));
@@ -42,27 +42,25 @@ async function fillPayment() {
   fireEvent.change(screen.getByRole("combobox", { name: /Ödeme yöntemi/ }), { target: { value: "CASH" } });
 }
 
-it("bekleyen tahsilatı aynı içerikle tekrarlar ve onaydan sonra notu siler", async () => {
+it("bekleyen tahsilatın form içeriğini saklamaz; aynı açık sayfada güvenli kimlikle tekrarlar", async () => {
   vi.mocked(api.post).mockRejectedValueOnce(new Error("timeout"));
   render(<MemoryRouter><PaymentFormPage /></MemoryRouter>); await fillPayment();
   const note = "Test tahsilat notu";
-  const storageKey = cashAttemptKey(account, null);
+  const storageKey = cashAttemptKey(account, null)!;
   fireEvent.change(screen.getByRole("textbox", { name: "Açıklama" }), { target: { value: note } });
   const submit = screen.getByRole("button", { name: /Tahsilatı tamamla/ });
   fireEvent.click(submit); await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+  const firstBody = vi.mocked(api.post).mock.calls[0][1] as Record<string, unknown>;
   await waitFor(() => expect(submit).toBeEnabled());
-  expect(readCashAttempt(storageKey).attempt?.request.notes).toBe(note);
+  expect(readCashAttempt(storageKey).attempt?.request_id).toBe(firstBody.request_id);
+  expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toEqual({ version: 2, request_id: firstBody.request_id });
   fireEvent.click(submit);
   await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
-  const firstBody = vi.mocked(api.post).mock.calls[0][1] as Record<string, unknown>;
   const retryBody = vi.mocked(api.post).mock.calls[1][1] as Record<string, unknown>;
   expect(firstBody.request_id).toEqual(expect.stringMatching(/^[0-9a-f-]{36}$/i));
   expect(retryBody).toEqual({ ...firstBody, notes: note });
   await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith("/finance/receipts/receipt"));
-  expect(readCashAttempt(storageKey).attempt).toMatchObject({
-    request: { request_id: firstBody.request_id, notes: null },
-    receipt: { receipt_id: "receipt" },
-  });
+  expect(readCashAttempt(storageKey).attempt).toEqual({ version: 2, request_id: firstBody.request_id });
 });
 
 it("yalnız tahsilat yetkisiyle minimal borç seçer ve yasak makbuz sayfasına yönlenmez", async () => {
@@ -81,10 +79,14 @@ it("eski tamamlanmış tahsilatı yeniden göndermez ve tarayıcıdaki notu temi
   const request = { debt_id: debtId, amount: "25.00", payment_method: "CASH", request_id: firstId };
   const receipt = { receipt_id: "old-receipt", receipt_number: "RCP-OLD", remaining_debt: "75.00" };
   sessionStorage.setItem(key, JSON.stringify({ version: 1, request: { ...request, notes: "Eski test notu" }, receipt }));
+  vi.mocked(api.get).mockImplementation(async (path) => String(path) === `/payments/attempts/${firstId}` ?
+    { data: { data: { found: true, cancelled: false, receipt: { ...receipt, payment_id: firstId } } } } :
+    { data: { data: { items: [{ id: debtId, name: "Deniz · Kalan 100.00 TL" }], selected: null, total: 1, total_pages: 1, page: 1, page_size: 50 } } });
 
   render(<MemoryRouter><PaymentFormPage /></MemoryRouter>);
   expect(await screen.findByText("RCP-OLD")).toBeInTheDocument();
-  expect(readCashAttempt(key).attempt).toEqual({ version: 1, request: { ...request, notes: null }, receipt });
+  expect(readCashAttempt(key).attempt).toEqual({ version: 2, request_id: firstId });
+  expect(sessionStorage.getItem(key)).toBe(JSON.stringify({ version: 2, request_id: firstId }));
   expect(api.post).not.toHaveBeenCalled();
 });
 
@@ -114,19 +116,21 @@ it("finans okuma ve yalnız tahsilat yetkisi olan kullanıcı tahsilat açabilir
   expect(screen.queryByRole("button", { name: "İptal et" })).not.toBeInTheDocument();
 });
 
-it("sonucu belirsiz tahsilatı sayfa yeniden açıldığında aynı gövdeyle sürdürür", async () => {
+it("sonucu belirsiz tahsilatı sayfa yeniden açıldığında sunucudan kimlikle çözer; form içeriğini saklamaz", async () => {
   permissions = new Set(["finance.write"]);
   vi.mocked(api.post).mockRejectedValueOnce(new Error("timeout"));
   const mounted = render(<MemoryRouter><PaymentFormPage /></MemoryRouter>); await fillPayment();
   fireEvent.click(screen.getByRole("button", { name: "Tahsilatı tamamla" }));
   await screen.findByRole("alert");
   const original = vi.mocked(api.post).mock.calls[0][1]; mounted.unmount();
+  vi.mocked(api.get).mockImplementation(async (path) => String(path) === `/payments/attempts/${(original as Record<string, string>).request_id}` ?
+    { data: { data: { found: true, cancelled: false, receipt: { payment_id: (original as Record<string, string>).request_id, receipt_id: "receipt", receipt_number: "RCP-ACCEPTANCE", remaining_debt: "75.00" } } } } :
+    { data: { data: { items: [{ id: debtId, name: "Deniz · Kalan 100.00 TL" }], selected: null, total: 1, total_pages: 1, page: 1, page_size: 50 } } });
   render(<MemoryRouter><PaymentFormPage /></MemoryRouter>);
-  const amount = screen.getByRole("spinbutton", { name: /Ödeme tutarı/ });
-  expect(amount).toHaveValue(25); expect(amount).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Tahsilatı tamamla" }));
   await screen.findByText("RCP-ACCEPTANCE");
-  expect(vi.mocked(api.post).mock.calls[1][1]).toEqual(original);
+  expect(screen.queryByRole("spinbutton", { name: /Ödeme tutarı/ })).not.toBeInTheDocument();
+  expect(api.post).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(sessionStorage.getItem(cashAttemptKey(account, null)!)!)).toEqual({ version: 2, request_id: (original as Record<string, string>).request_id });
 });
 
 it("bekleyen tahsilat taslağını başka kullanıcıya veya Root kurumuna taşımaz", async () => {
@@ -143,13 +147,18 @@ it("bekleyen tahsilat taslağını başka kullanıcıya veya Root kurumuna taş�
   expect(screen.getByRole("spinbutton", { name: /Ödeme tutarı/ })).toHaveValue(null); otherAccount.unmount();
   account = { ...account, id: "cashier-a" }; workspace = { ...workspace, operatorId: account.id };
   render(<MemoryRouter><PaymentFormPage /></MemoryRouter>);
-  expect(screen.getByRole("spinbutton", { name: /Ödeme tutarı/ })).toHaveValue(25);
+  expect(screen.getByRole("spinbutton", { name: /Ödeme tutarı/ })).toHaveValue(null);
+  expect(readCashAttempt(cashAttemptKey(account, workspace)).attempt?.request_id).toBeTruthy();
 });
 
 it("başarılı tahsilatı yeniden açınca yeni ödeme göndermeden makbuzu gösterir", async () => {
   permissions = new Set(["finance.write"]);
   const mounted = render(<MemoryRouter><PaymentFormPage /></MemoryRouter>); await fillPayment();
   fireEvent.click(screen.getByRole("button", { name: "Tahsilatı tamamla" })); await screen.findByText("RCP-ACCEPTANCE"); mounted.unmount();
+  const requestId = (vi.mocked(api.post).mock.calls[0][1] as Record<string, string>).request_id;
+  vi.mocked(api.get).mockImplementation(async (path) => String(path) === `/payments/attempts/${requestId}` ?
+    { data: { data: { found: true, cancelled: false, receipt: { payment_id: requestId, receipt_id: "receipt", receipt_number: "RCP-ACCEPTANCE", remaining_debt: "75.00" } } } } :
+    { data: { data: { items: [{ id: debtId, name: "Deniz · Kalan 100.00 TL" }], selected: null, total: 1, total_pages: 1, page: 1, page_size: 50 } } });
   render(<MemoryRouter><PaymentFormPage /></MemoryRouter>);
   expect(await screen.findByText("RCP-ACCEPTANCE")).toBeInTheDocument();
   expect(api.post).toHaveBeenCalledTimes(1);
@@ -190,6 +199,11 @@ it("eski tahsilatın geç yanıtı başka hesabı yönlendirmez ve kendi makbuzu
   await act(async () => { finish({ data: { data: { receipt_id: "receipt", receipt_number: "RCP-ACCEPTANCE", remaining_debt: "75.00" } } }); });
   expect(mocks.navigate).not.toHaveBeenCalled(); expect(mocks.toast).not.toHaveBeenCalled();
   expect(screen.getByRole("spinbutton", { name: /Ödeme tutarı/ })).toHaveValue(null); other.unmount();
-  account = { ...account, id: "cashier-a" }; render(<MemoryRouter><PaymentFormPage /></MemoryRouter>);
+  account = { ...account, id: "cashier-a" };
+  const requestId = (vi.mocked(api.post).mock.calls[0][1] as Record<string, string>).request_id;
+  vi.mocked(api.get).mockImplementation(async (path) => String(path) === `/payments/attempts/${requestId}` ?
+    { data: { data: { found: true, cancelled: false, receipt: { payment_id: requestId, receipt_id: "receipt", receipt_number: "RCP-ACCEPTANCE", remaining_debt: "75.00" } } } } :
+    { data: { data: { items: [{ id: debtId, name: "Deniz · Kalan 100.00 TL" }], selected: null, total: 1, total_pages: 1, page: 1, page_size: 50 } } });
+  render(<MemoryRouter><PaymentFormPage /></MemoryRouter>);
   expect(await screen.findByText("RCP-ACCEPTANCE")).toBeInTheDocument();
 });

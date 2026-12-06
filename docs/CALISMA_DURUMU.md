@@ -1796,3 +1796,11 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Cloudflare DNS-over-HTTPS DS sorgusunda doğrulanmış DS yok (Status 0, AD true, boş cevap); A cevabı 79.76.60.69 ve AD false. NS kayıtları Güzel Hosting ad sunucularını gösteriyor. DNSSEC ve WAF dış altyapı işidir.
 - Kaynak/API, mobil oturum veya kurulu APK değiştirilmedi; canlı deploy/Oracle preflight yapılmadı. Önceki SCS360 remote SHA `86e80855ce75b99b703c2d851b7e69a1214b3edd` doğrulandı.
 - Sonraki somut adım: TLS ingress güvenlik başlıklarını ve sunucu sürümü gizlemesini uygulayıp DNS sağlayıcısında DNSSEC imza/DS yayınını sağlamak. Ardından onaylı security.txt iletişim kanalı ve veri sorumlusu/KVKK bilgilerini site sahibinden temin etmek; bağımsız başlık/DNS ve açıklama kontrolleri geçmeden canlı güvenlik kabulü vermemek.
+
+### 6 Aralık 2026 — Finans tekrar-deneme içeriği koruması (WIP)
+
+- Nakit tahsilat ve gider oluşturma tekrar denemelerinde istek gövdesi artık `sessionStorage`'da tutulmuyor; yalnız kapsam anahtarına bağlı işlem UUID'si saklanıyor. Eski v1 kayıtları yetkili oturumda sunucu sorgusundan önce UUID-only biçime daraltılıyor. Form içerikleri yenileme sonrası geri yüklenmiyor.
+- Sonucu belirsiz POST sonrası yeni işlem oluşturmadan önce aktör/kurum/erişilebilir şube kapsamlı salt-okunur durum uçları kullanılıyor. Uçlar gider metni/tutarı döndürmüyor; tahsilat makbuzu varsa minimum sonuç veriyor, eksik veya iptal edilmiş kaydı yeni tahsilata çevirmiyor. Sunucuda silinmiş gider doğrulanınca yeni UUID ile devam edilebilir. Sunucu idempotency koruması değişmedi.
+- Odaklı frontend testleri 23/23 PASS; `tsc -b && vite build` PASS (yalnız bağımlılık yorum uyarıları). Backend hedefli test koşusu 23 PASS, 23 PostgreSQL varyantı ortam değişkeni olmadığı için SKIP; üretim veritabanı kullanılmadı.
+- Bu kayıt uygulama kaynak kodu doğrulamasıdır; canlı site, Oracle, gerçek tahsilat, Android cihaz/APK veya KVKK hukuki kabulü değildir. Canlı TLS/DNSSEC/WAF ve doğrulanmış security.txt/KVKK içeriği önceki açıklar olarak kalır.
+- Değişiklikler `codex/source-sync-20261111` dalına sıradan push için hazır; push sonrası SHA bu satıra eklenecek.

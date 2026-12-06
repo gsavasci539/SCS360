@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ExpenseCreateModal } from "../features/finance/ExpenseCreateModal";
-import { acknowledgeExpenseAttempt, expenseScope, readExpenseAttempt, saveExpenseAttempt, finishExpenseAttempt, expenseDate, type ExpenseRequest } from "../features/finance/expenseAttempt";
+import { acknowledgeExpenseAttempt, discardDeletedExpenseAttempt, expenseScope, readExpenseAttempt, saveExpenseAttempt, finishExpenseAttempt, expenseDate, type ExpenseRequest } from "../features/finance/expenseAttempt";
 import { api } from "../lib/api";
 import { useAuthStore } from "../stores/auth";
 import { usePlatformWorkspace } from "../stores/platformWorkspace";
@@ -21,25 +21,29 @@ async function fill() {
 beforeEach(() => {
   sessionStorage.clear(); usePlatformWorkspace.setState({ workspace: null });
   useAuthStore.setState({ sessionVersion: 1, user: { id: actor, organization_id: org, email: "staff@example.invalid", first_name: "Test", last_name: "Staff", is_super_admin: false, permissions: ["finance.write"], branch_ids: [branch], roles: [] } });
-  vi.mocked(api.get).mockResolvedValue({ data: { data: { items: [{ id: branch, name: "Gerçek şube" }], total: 1, total_pages: 1, allows_organization_wide: false } } });
+  vi.mocked(api.get).mockImplementation(async (path) => String(path).startsWith("/finance/expenses/attempts/") ?
+    { data: { data: { found: false } } } :
+    { data: { data: { items: [{ id: branch, name: "Gerçek şube" }], total: 1, total_pages: 1, allows_organization_wide: false } } });
   vi.mocked(api.post).mockImplementation(async (_path, body) => ack(body as ExpenseRequest));
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.resetAllMocks(); onClose.mockReset(); onSuccess.mockReset(); sessionStorage.clear(); });
-it("kayıp ACK ve yeniden açmada aynı kalıcı kimlik/gövdeyi doğrular; Tamam öncesi yeni gider açmaz", async () => {
+it("kayıp ACK sonrası hassas gövdeyi saklamaz; yeniden girişte aynı işlem kimliğini kullanır", async () => {
   vi.mocked(api.post).mockRejectedValueOnce(new Error("ACK kayboldu"));
   const first = view(); await fill(); fireEvent.click(screen.getByRole("button", { name: "Oluştur" }));
   await screen.findByText("ACK kayboldu");
   const original = vi.mocked(api.post).mock.calls[0][1] as ExpenseRequest;
-  expect(readExpenseAttempt(key()).attempt).toMatchObject({ acknowledged: false, request: original });
+  expect(readExpenseAttempt(key()).attempt).toEqual({ version: 2, request_id: original.request_id, acknowledged: false });
+  expect(JSON.parse(sessionStorage.getItem(key())!)).toEqual({ version: 2, request_id: original.request_id, acknowledged: false });
   expect(original).toEqual({ request_id: expect.stringMatching(/^[0-9a-f-]{36}$/i), branch_id: branch, description: "Kırtasiye", category: "SUPPLIES", amount: "100.01", expense_date: "2026-11-12T00:00:00+03:00", notes: "Belge no 12" });
   expect(onClose).not.toHaveBeenCalled(); expect(mocks.toast).not.toHaveBeenCalled();
   first.unmount(); view();
-  expect(screen.getByLabelText(/Tutar/)).toHaveValue(100.01); expect(screen.getByLabelText(/Tutar/)).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Aynı kaydı doğrula" }));
-  await screen.findByText("Gider sunucuda doğrulandı.");
+  expect(await screen.findByText(/Sunucuda bu kimlikle tamamlanmış gider bulunmadı/)).toBeInTheDocument();
+  expect(screen.getByLabelText(/Tutar/)).toHaveValue(null); expect(screen.getByLabelText(/Tutar/)).toBeEnabled();
+  await fill(); fireEvent.click(screen.getByRole("button", { name: /Oluştur|Aynı işlem kimliğiyle dene/ }));
+  await screen.findByText(/Gider sunucuda doğrulandı/);
   expect(vi.mocked(api.post).mock.calls[1][1]).toEqual(original);
-  expect(JSON.parse(sessionStorage.getItem(key())!)).toEqual({ version: 1, acknowledged: true, request_id: original.request_id });
-  expect(screen.getByLabelText(/Notlar/)).toBeDisabled();
+  expect(JSON.parse(sessionStorage.getItem(key())!)).toEqual({ version: 2, acknowledged: true, request_id: original.request_id });
+  expect(screen.queryByLabelText(/Notlar/)).not.toBeInTheDocument();
   expect(onSuccess).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Tamam" }));
   expect(onSuccess).toHaveBeenCalledTimes(1); expect(onClose).toHaveBeenCalledTimes(1); expect(readExpenseAttempt(key()).attempt).toBeNull();
@@ -82,18 +86,19 @@ it("kapsam/yetki değişimi geç yanıtı başarıya çeviremez; Root açık kur
 });
 it("başka editörün yeni isteğini eski ACK ile üzerine yazmaz veya silmez", async () => {
   const page = view(); await fill(); fireEvent.click(screen.getByRole("button", { name: "Oluştur" }));
-  await screen.findByText("Gider sunucuda doğrulandı.");
+  await screen.findByText(/Gider sunucuda doğrulandı/);
   const old = vi.mocked(api.post).mock.calls[0][1] as ExpenseRequest;
   page.unmount(); finishExpenseAttempt(key(), old.request_id);
-  const next = { version: 1, acknowledged: false, request: { ...old, request_id: crypto.randomUUID(), amount: "20.00" } } as const;
+  const next = { version: 2, acknowledged: false, request_id: crypto.randomUUID() } as const;
   saveExpenseAttempt(key(), next);
-  expect(() => saveExpenseAttempt(key(), { version: 1, acknowledged: false, request: old })).toThrow("değişti");
-  expect(() => acknowledgeExpenseAttempt(key(), old)).toThrow("değişti");
+  expect(() => saveExpenseAttempt(key(), { version: 2, acknowledged: false, request_id: old.request_id })).toThrow("değişti");
+  expect(() => acknowledgeExpenseAttempt(key(), old.request_id)).toThrow("değişti");
   expect(() => finishExpenseAttempt(key(), old.request_id)).toThrow("değişti");
   expect(readExpenseAttempt(key()).attempt).toEqual(next);
 });
 it("tüm şube sayfalarını yükler; eksik ikinci sayfada ilk şubeyi varsaymaz", async () => {
   vi.mocked(api.get).mockImplementation(async (_path, config) => ({ data: { data: {
+    ...(String(_path).startsWith("/finance/expenses/attempts/") ? { found: false } : {}),
     items: (config?.params as { page: number } | undefined)?.page === 1 ? [{ id: branch, name: "Gerçek şube" }] : [],
     total: 2, total_pages: 2, allows_organization_wide: false,
   } } }));
@@ -113,8 +118,8 @@ it("çift tıklamada tek POST yapar; yanlış kuruş ACK aynı istekle kurtarıl
   wrong.data.data.amount = "100.00";
   await act(async () => { resolve(wrong); });
   expect(screen.getByRole("alert")).toHaveTextContent("eşleşmedi"); expect(mocks.toast).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Aynı kaydı doğrula" }));
-  await screen.findByText("Gider sunucuda doğrulandı.");
+  fireEvent.click(screen.getByRole("button", { name: "Aynı işlem kimliğiyle dene" }));
+  await screen.findByText(/Gider sunucuda doğrulandı/);
   page.unmount(); view();
   expect(screen.getByRole("button", { name: "Tamam" })).toBeEnabled();
   expect(screen.queryByLabelText(/Notlar/)).not.toBeInTheDocument();
@@ -124,7 +129,7 @@ it("çift tıklamada tek POST yapar; yanlış kuruş ACK aynı istekle kurtarıl
   expect(onSuccess).toHaveBeenCalledOnce();
   expect(sessionStorage.getItem(key())).toBeNull();
 });
-it("eski doğrulanmış gideri yalnız yetkili açılışta işlem kimliğine indirger", () => {
+it("eski doğrulanmış gideri yalnız yetkili açılışta işlem kimliğine indirger", async () => {
   const user = useAuthStore.getState().user!;
   const storageKey = key();
   const request = {
@@ -141,13 +146,38 @@ it("eski doğrulanmış gideri yalnız yetkili açılışta işlem kimliğine in
   expect(api.get).not.toHaveBeenCalled();
   readonly.unmount();
 
+  vi.mocked(api.get).mockImplementation(async (path) => String(path) === `/finance/expenses/attempts/${request.request_id}` ?
+    { data: { data: { found: true, id: request.request_id, organization_id: org, created_by: actor, branch_id: branch, deleted: false } } } :
+    { data: { data: { items: [{ id: branch, name: "Gerçek şube" }], total: 1, total_pages: 1, allows_organization_wide: false } } });
   useAuthStore.setState({ user });
   view();
-  expect(screen.getByText("Gider sunucuda doğrulandı.")).toBeInTheDocument();
+  expect(await screen.findByText(/Gider sunucuda bulundu/)).toBeInTheDocument();
   expect(screen.queryByLabelText(/Notlar/)).not.toBeInTheDocument();
-  expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toEqual({ version: 1, acknowledged: true, request_id: request.request_id });
+  expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toEqual({ version: 2, acknowledged: true, request_id: request.request_id });
   fireEvent.click(screen.getByRole("button", { name: "Tamam" }));
   expect(sessionStorage.getItem(storageKey)).toBeNull();
   expect(onSuccess).toHaveBeenCalledOnce();
   expect(api.post).not.toHaveBeenCalled();
+});
+it("sunucuda silinmiş gideri doğrulayınca eski kimliği temizleyip yeni kayıt açabilir", async () => {
+  const oldId = crypto.randomUUID();
+  saveExpenseAttempt(key(), { version: 2, request_id: oldId, acknowledged: false });
+  vi.mocked(api.get).mockImplementation(async (path) => String(path) === `/finance/expenses/attempts/${oldId}` ?
+    { data: { data: { found: true, id: oldId, organization_id: org, created_by: actor, branch_id: branch, deleted: true } } } :
+    { data: { data: { items: [{ id: branch, name: "Gerçek şube" }], total: 1, total_pages: 1, allows_organization_wide: false } } });
+  view();
+  expect(await screen.findByText("Önceki gider işlemi sunucuda silinmiş olarak doğrulandı.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Yeni işlem kimliğiyle yeni gider aç" }));
+  expect(sessionStorage.getItem(key())).toBeNull();
+  expect(screen.getByLabelText(/Açıklama/)).toHaveValue("");
+  await fill(); fireEvent.click(screen.getByRole("button", { name: "Oluştur" }));
+  await screen.findByText(/Gider sunucuda doğrulandı/);
+  const created = vi.mocked(api.post).mock.calls[0][1] as ExpenseRequest;
+  expect(created.request_id).not.toBe(oldId);
+  expect(created.description).toBe("Kırtasiye");
+});
+it("silinmiş kayıt doğrulanmadan gider işlem kimliğini atmaz", () => {
+  const oldId = crypto.randomUUID(); saveExpenseAttempt(key(), { version: 2, request_id: oldId, acknowledged: false });
+  expect(() => discardDeletedExpenseAttempt(key(), crypto.randomUUID())).toThrow("değişti");
+  expect(readExpenseAttempt(key()).attempt?.request_id).toBe(oldId);
 });

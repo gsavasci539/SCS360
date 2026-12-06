@@ -9,7 +9,7 @@ from test_finance_compatibility import auth, finance_client  # noqa: F401
 from test_material_files import materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
 from test_saas_platform import platform_client  # noqa: F401
-from app.infrastructure.models.models import Branch, Expense, NotificationJob, Payment, UserBranch, User
+from app.infrastructure.models.models import Branch, Expense, NotificationJob, Payment, Role, UserBranch, User
 
 
 def payload(data):
@@ -150,3 +150,28 @@ async def test_root_expense_stays_in_explicit_workspace_without_reassigning_oper
     async with sessions() as db:
         actor = await db.get(User, data["root"].id)
         assert actor.is_super_admin and actor.organization_id is None
+
+
+async def test_expense_attempt_status_is_creator_scoped_and_contains_no_expense_text(finance_client):  # noqa: F811
+    client, sessions, data = finance_client
+    body = {"request_id": str(uuid4()), "branch_id": str(data["branch"].id), "description": "Synthetic private expense",
+        "category": "SUPPLIES", "amount": "100.01", "expense_date": "2027-01-15T00:00:00+03:00", "notes": "Synthetic confidential note"}
+    created = await client.post("/api/finance/expenses", headers=auth(data["accountant"]), json=body)
+    assert created.status_code == 200, created.text
+    path = f'/api/finance/expenses/attempts/{body["request_id"]}'
+    own = await client.get(path, headers=auth(data["accountant"]))
+    assert own.status_code == 200
+    assert own.json()["data"] == {"found": True, "id": body["request_id"], "organization_id": str(data["org"].id),
+        "created_by": str(data["accountant"].id), "branch_id": str(data["branch"].id), "deleted": False}
+    assert "Synthetic confidential note" not in own.text and "Synthetic private expense" not in own.text
+    async with sessions() as db:
+        role = (await db.execute(select(Role).where(Role.organization_id == data["org"].id, Role.slug == "accountant"))).scalar_one()
+        other = User(organization_id=data["org"].id, email="expense-status@test.invalid", password_hash="unused",
+            first_name="Other", last_name="Editor", roles=[role])
+        db.add(other); await db.flush(); db.add(UserBranch(user_id=other.id, branch_id=data["branch"].id)); await db.commit()
+    hidden = await client.get(path, headers=auth(other))
+    assert hidden.status_code == 200 and hidden.json()["data"] == {"found": False}
+    deleted = await client.delete(f'/api/finance/expenses/{body["request_id"]}', headers=auth(data["accountant"]))
+    assert deleted.status_code == 200, deleted.text
+    status = await client.get(path, headers=auth(data["accountant"]))
+    assert status.json()["data"]["deleted"] is True

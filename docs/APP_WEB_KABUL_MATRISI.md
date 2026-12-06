@@ -845,3 +845,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Canlı salt-okunur gözlem: HTTPS ana sayfası `nginx/1.18.0 (Ubuntu)`/HTTP 1.1; `nosniff` var, rapordaki diğer başlıklar yok. `security.txt` ve gizlilik/KVKK yolları gerçek içerik yerine SPA HTML'i döndürüyor. DS kaydı yok; NS kayıtları Güzel Hosting'i gösteriyor. Bunlar WIP gözlemdir, tam TLS veya WAF kabulü değildir.
 - Kapanış kanıtı: TLS ön uçta başlıkların dağıtım sonrası yeniden ölçümü; DNSSEC için DS ve doğrulanmış DNS yanıtı; WAF'ın etkin olduğuna dair sağlayıcı/kenar kanıtı; doğrulanmış security.txt iletişim adresi ve hukuk/işletme onaylı KVKK bildirimi. Wildcard CORS, uydurma iletişim veya eksik hukuki metin eklenmedi.
 - Oracle, canlı uygulama ve kurulu APK'ya dokunulmadı. Önceki remote SHA `86e80855ce75b99b703c2d851b7e69a1214b3edd`; sıradaki iş dış TLS/DNS/WAF yapılandırması ve doğrulanmış yasal/iletişim bilgileri sonrası bağımsız yeniden kabul.
+
+### 6 Aralık 2026 — Finans tekrar-deneme verisi (WIP)
+
+- Nakit tahsilat/gider bekleyen işlemlerinde browser storage yalnız işlem UUID'sini tutar; eski v1 gider gövdeleri izinli açılışta UUID-only kayda geçirilir. Yeniden açılışta yeniden gönderimden önce aktör/kurum/şube kontrollü API durum sorgusu yapılır. Silinmiş gider ancak sunucuda doğrulanınca yeni UUID ile açılabilir; iptal/eksik tahsilat otomatik tekrarlanmaz.
+- Frontend odaklı testler 23 PASS; TypeScript üretim build'i PASS. Backend hedefli izole test sonucu 23 PASS, 23 PostgreSQL vakası test DB bağlantısı yokluğu nedeniyle SKIP. Canlı/provider/ödeme ve cihaz kabulü değildir.
+- Kaynak commit SHA push sonrasında devam kaydına eklenecek. Canlı TLS/DNSSEC/WAF ve doğrulanmış security.txt/KVKK metni dış kabul olarak açıktır.

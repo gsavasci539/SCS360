@@ -1285,6 +1285,34 @@ async def get_payment(
     )
 
 
+@router.get("/api/payments/attempts/{request_id}")
+async def get_payment_attempt(
+    request_id: UUID,
+    tenant: TenantContext = Depends(PermissionChecker("finance.write", "finance.collect_payment")),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    """Resolve an uncertain collection without exposing its stored request payload."""
+    payment = (await db.execute(select(Payment).where(
+        Payment.id == request_id,
+        Payment.organization_id == tenant.organization_id,
+        Payment.received_by == tenant.user_id,
+    ))).scalar_one_or_none()
+    if payment is None or not tenant.can_access_branch(payment.branch_id):
+        return success_response({"found": False})
+    if payment.cancelled_at is not None or str(payment.status or "").lower() == "cancelled":
+        return success_response({"found": True, "cancelled": True})
+    receipt = (await db.execute(select(Receipt).where(
+        Receipt.payment_id == payment.id,
+        Receipt.organization_id == tenant.organization_id,
+        Receipt.branch_id == payment.branch_id,
+    ))).scalar_one_or_none()
+    if receipt is None:
+        # Do not claim success for an incomplete historical or inconsistent row.
+        return success_response({"found": True, "incomplete": True})
+    from app.application.services.cash_payment_service import response as receipt_response
+    return success_response({"found": True, "cancelled": False, "receipt": receipt_response(payment, receipt)})
+
+
 @router.get("/api/receipts")
 async def list_receipts(
     page: int = Query(1, ge=1),

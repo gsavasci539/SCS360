@@ -190,6 +190,27 @@ async def test_nonce_reuse_by_another_actor_does_not_disclose_or_duplicate_the_o
         assert await db.scalar(select(func.count(Payment.id))) == 1
 
 
+async def test_cash_attempt_status_returns_only_creator_receipt_and_never_payload(cash_client):
+    client, sessions, data = cash_client
+    body = payment_body(data, notes="Synthetic confidential note")
+    saved = await collect(client, data, body)
+    assert saved.status_code == 200, saved.text
+    identifier = body["request_id"]
+    status = await client.get(f"/api/payments/attempts/{identifier}", headers=auth(data["accountant"]))
+    assert status.status_code == 200, status.text
+    result = status.json()["data"]
+    assert result == {"found": True, "cancelled": False, "receipt": saved.json()["data"]}
+    assert "notes" not in str(result) and "Synthetic confidential note" not in status.text
+
+    async with sessions() as db:
+        role = (await db.execute(select(Role).where(Role.organization_id == data["org"].id, Role.slug == "accountant"))).scalar_one()
+        other = User(organization_id=data["org"].id, email="status-reader@test.invalid", password_hash="unused",
+            first_name="Other", last_name="Reader", roles=[role])
+        db.add(other); await db.flush(); db.add(UserBranch(user_id=other.id, branch_id=data["branch"].id)); await db.commit()
+    hidden = await client.get(f"/api/payments/attempts/{identifier}", headers=auth(other))
+    assert hidden.status_code == 200 and hidden.json()["data"] == {"found": False}
+
+
 async def test_corrupt_legacy_balances_do_not_generate_a_partial_payment_or_server_error(cash_client):
     client, sessions, data = cash_client
     async with sessions() as db:

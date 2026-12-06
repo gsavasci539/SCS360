@@ -1,5 +1,6 @@
 from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 from uuid import UUID
@@ -82,6 +83,27 @@ async def create_expense(
         category=expense.category, amount=expense.amount, when=expense.expense_date or datetime.now(UTC),
         notes=expense.notes, request_id=expense.request_id)
     return success_response(result, "Gider oluşturuldu")
+
+
+@router.get("/attempts/{request_id}")
+@require_permission("finance.write")
+async def get_expense_attempt(
+    request_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    tenant: TenantContext = Depends(PermissionChecker("finance.write")),
+    current_user: User = Depends(get_current_user),
+):
+    """Resolve an uncertain create by ID while returning no expense text or amount."""
+    expense = (await db.execute(select(Expense).where(
+        Expense.id == request_id,
+        Expense.organization_id == tenant.organization_id,
+        Expense.created_by == current_user.id,
+    ))).scalar_one_or_none()
+    if expense is None or not tenant.can_access_branch(expense.branch_id):
+        return success_response({"found": False})
+    return success_response({"found": True, "id": str(expense.id), "organization_id": str(expense.organization_id),
+        "created_by": str(expense.created_by), "branch_id": str(expense.branch_id) if expense.branch_id else None,
+        "deleted": expense.deleted_at is not None})
 
 
 @router.get("")
