@@ -851,3 +851,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Nakit tahsilat/gider bekleyen işlemlerinde browser storage yalnız işlem UUID'sini tutar; eski v1 gider gövdeleri izinli açılışta UUID-only kayda geçirilir. Yeniden açılışta yeniden gönderimden önce aktör/kurum/şube kontrollü API durum sorgusu yapılır. Silinmiş gider ancak sunucuda doğrulanınca yeni UUID ile açılabilir; iptal/eksik tahsilat otomatik tekrarlanmaz.
 - Frontend odaklı testler 23 PASS; TypeScript üretim build'i PASS. Backend hedefli izole test sonucu 23 PASS, 23 PostgreSQL vakası test DB bağlantısı yokluğu nedeniyle SKIP. Canlı/provider/ödeme ve cihaz kabulü değildir.
 - Kaynak commit `dbab439779175c9b87d5b3fa39613d8f1549e43b` SCS360 `codex/source-sync-20261111` dalında `git ls-remote` ile doğrulandı. Canlı TLS/DNSSEC/WAF ve doğrulanmış security.txt/KVKK metni dış kabul olarak açıktır.
+
+### 6 Aralık 2026 — KVKK kabul sonucu: KABUL EDİLMEDİ
+
+- Salt-okunur kod/doküman incelemesi ve güncel KVKK Kurumu kaynaklarıyla değerlendirme `docs/SECURITY_AND_KVKK_READINESS.md` dosyasına eklendi. KVKK/gizlilik sayfa route'u veya gerçek yayımlanmış metin, ilgili kişi başvuru süreci, amaç/dayanak/retention envanteri, çocuk/veli yetki modeli, silme-yedek imha kanıtı, alt işleyen/yurt dışı aktarım sözleşmesi ve ihlal müdahale tatbikatı kabul dosyasında yok.
+- Kurum TCKN'sinde bazı teknik korumalar mevcut; öğrenci sağlık alanları açık ORM kolonları ve SaaS üyelik isteği kimlik numarasını ödeme sağlayıcısına iletiyor. Bunlar tek başına hukuka aykırılık hükmü değildir; amaç, işleme şartı, erişim/saklama ve aktarım kanıtı olmadan uyum kabulü verilemez.
+- Kod sahibi tek başına veri sorumlusu adına hukuki dayanak, gerçek şirket bilgisi, saklama süresi veya sağlayıcı sözleşmesi uyduramaz. Bu nedenle sonuç **ret/açık**. Bu checkpoint'te test/build/canlı/Oracle/APK çalıştırılmadı.
