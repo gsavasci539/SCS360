@@ -226,19 +226,24 @@ headers = {}
 for line in blocks[-1].splitlines()[1:]:
     if ":" in line:
         name, value = line.split(":", 1)
-        headers[name.strip().lower()] = value.strip()
+        headers.setdefault(name.strip().lower(), []).append(value.strip())
+
+def header(name):
+    values = headers.get(name.lower(), [])
+    return values[0] if len(values) == 1 else ""
 
 checks = {
-    "Strict-Transport-Security": bool(re.search(r"(?:^|;)\s*max-age=(\d+)", headers.get("strict-transport-security", ""), re.I))
-        and int(re.search(r"(?:^|;)\s*max-age=(\d+)", headers["strict-transport-security"], re.I).group(1)) >= 31536000,
-    "Content-Security-Policy": "default-src" in headers.get("content-security-policy", "").lower()
-        and "frame-ancestors 'none'" in headers.get("content-security-policy", "").lower(),
-    "X-Content-Type-Options": headers.get("x-content-type-options", "").lower() == "nosniff",
-    "X-Frame-Options": headers.get("x-frame-options", "").upper() in {"DENY", "SAMEORIGIN"},
-    "Referrer-Policy": headers.get("referrer-policy", "").lower() in {"no-referrer", "strict-origin-when-cross-origin"},
-    "Permissions-Policy": all(f"{name}=()" in headers.get("permissions-policy", "").replace(" ", "").lower()
+    "Strict-Transport-Security": bool(re.search(r"(?:^|;)\s*max-age=(\d+)", header("strict-transport-security"), re.I))
+        and int(re.search(r"(?:^|;)\s*max-age=(\d+)", header("strict-transport-security"), re.I).group(1)) >= 31536000,
+    "Content-Security-Policy": "default-src" in header("content-security-policy").lower()
+        and "frame-ancestors 'none'" in header("content-security-policy").lower(),
+    "X-Content-Type-Options": header("x-content-type-options").lower() == "nosniff",
+    "X-Frame-Options": header("x-frame-options").upper() in {"DENY", "SAMEORIGIN"},
+    "Referrer-Policy": header("referrer-policy").lower() in {"no-referrer", "strict-origin-when-cross-origin"},
+    "Permissions-Policy": all(f"{name}=()" in header("permissions-policy").replace(" ", "").lower()
                                for name in ("camera", "microphone", "geolocation")),
-    "Server version disclosure": not re.search(r"\b(?:nginx|apache|openresty)/\d", headers.get("server", ""), re.I),
+    "Server version disclosure": not any(re.search(r"\b[A-Za-z][A-Za-z0-9._-]*(?:/|\s+)v?\d+(?:\.\d+)*(?:[-+][A-Za-z0-9._-]+)?\b", value, re.I)
+                                             for value in headers.get("server", [])),
     "X-Powered-By disclosure": "x-powered-by" not in headers,
 }
 missing = [name for name, passed in checks.items() if not passed]
