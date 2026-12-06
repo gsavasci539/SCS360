@@ -199,6 +199,63 @@ check_backup_encryption() {
   fi
 }
 
+check_public_tls_security_headers() {
+  local headers status rc
+  headers=$(mktemp /tmp/scs360-edge-headers.XXXXXX)
+  if ! status=$(curl -q --noproxy '*' --silent --show-error --connect-timeout 8 --max-time 15 \
+    --resolve "$DOMAIN:443:127.0.0.1" --dump-header "$headers" --output /dev/null \
+    --write-out '%{http_code}' "https://$DOMAIN/"); then
+    rm -f -- "$headers"
+    echo 'TLS ön uç yanıtı doğrulanamadı; yayın durduruldu.' >&2
+    return 1
+  fi
+  if [[ $status != 200 ]]; then
+    rm -f -- "$headers"
+    echo "TLS ön uç ana sayfa HTTP $status döndürdü; yayın durduruldu." >&2
+    return 1
+  fi
+  if python3 - "$headers" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+blocks = [block for block in Path(sys.argv[1]).read_text(errors="replace").split("\r\n\r\n") if block.strip()]
+if not blocks:
+    raise SystemExit("TLS ön uç başlıkları alınamadı.")
+headers = {}
+for line in blocks[-1].splitlines()[1:]:
+    if ":" in line:
+        name, value = line.split(":", 1)
+        headers[name.strip().lower()] = value.strip()
+
+checks = {
+    "Strict-Transport-Security": bool(re.search(r"(?:^|;)\s*max-age=(\d+)", headers.get("strict-transport-security", ""), re.I))
+        and int(re.search(r"(?:^|;)\s*max-age=(\d+)", headers["strict-transport-security"], re.I).group(1)) >= 31536000,
+    "Content-Security-Policy": "default-src" in headers.get("content-security-policy", "").lower()
+        and "frame-ancestors 'none'" in headers.get("content-security-policy", "").lower(),
+    "X-Content-Type-Options": headers.get("x-content-type-options", "").lower() == "nosniff",
+    "X-Frame-Options": headers.get("x-frame-options", "").upper() in {"DENY", "SAMEORIGIN"},
+    "Referrer-Policy": headers.get("referrer-policy", "").lower() in {"no-referrer", "strict-origin-when-cross-origin"},
+    "Permissions-Policy": all(f"{name}=()" in headers.get("permissions-policy", "").replace(" ", "").lower()
+                               for name in ("camera", "microphone", "geolocation")),
+    "Server version disclosure": not re.search(r"\b(?:nginx|apache|openresty)/\d", headers.get("server", ""), re.I),
+    "X-Powered-By disclosure": "x-powered-by" not in headers,
+}
+missing = [name for name, passed in checks.items() if not passed]
+if missing:
+    print("TLS ön uç güvenlik ön kontrolü başarısız: " + ", ".join(missing), file=sys.stderr)
+    raise SystemExit(1)
+print("TLS ön uç güvenlik başlıkları ve sürüm gizleme doğrulandı.")
+PY
+  then
+    rc=0
+  else
+    rc=$?
+  fi
+  rm -f -- "$headers"
+  return "$rc"
+}
+
 encrypt_database_backup() (
   set -o pipefail
   umask 077
@@ -286,6 +343,7 @@ probe_candidate() (
   run_backend_preflight "${DC[@]}" -f "$override"
 )
 check_backend_port_bindings
+check_public_tls_security_headers
 probe_candidate
 check_backup_encryption
 if [[ $MODE == preflight ]]; then
