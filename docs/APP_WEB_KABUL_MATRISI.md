@@ -863,3 +863,4 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Genel öğrenci listesi/detay yanıtı, kullanıcıda `health.read` olsa da `health_notes` alanını döndürmez; sağlık verileri ayrı `/api/health-records` yetki sınırında kalır.
 - Geçici SQLite hedefli test: **2 passed, 2 PostgreSQL varyantı skipped** (test DB bağlantısı sağlanmadı). Canlı/Oracle/kurulu APK ve gerçek öğrenci verisi kullanılmadı.
 - KVKK kabulü hâlâ **KABUL EDİLMEDİ**; diğer sağlık uçları, altyapı şifrelemesi, saklama/imha ve işletme/hukuk kanıtları ayrıca kapanmalıdır.
+- Kod commit'i `00f7c21ff2186bb519e8ba268a641b2b3fd6635f` SCS360 `codex/source-sync-20261111` dalına normal push edildi ve uzak SHA doğrulandı.
