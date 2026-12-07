@@ -477,3 +477,9 @@ Bu inceleme kaynak ağacı ve önceki salt-okunur canlı gözlemle sınırlıdı
 - `backend/tests/integration/test_student_address.py`: geçici SQLite fixture'ında sağlık izni olan öğretmen oturumu ile sızıntı regresyonu eklendi. Son koşu **2 geçti, 2 PostgreSQL varyantı atlandı** (test DB bağlantısı yok). İlk koşudaki test-fixture izni eksikliği düzeltildi; üretim veya gerçek PostgreSQL kullanılmadı.
 - Kaynak kontrolü yalnız `student_dict` genel serializer'ına odaklandı. Diğer sağlık uçlarının izin/kapsam denetimleri, sağlık alanlarının DB/volume şifrelemesi ve saklama/imha kanıtları bu değişiklikle kabul edilmiş sayılmaz. KVKK genel kabul kararı **KABUL EDİLMEDİ** olarak kalır. Canlı, Oracle ve kurulu APK'ya dokunulmadı.
 - Kod commit'i `00f7c21ff2186bb519e8ba268a641b2b3fd6635f` SCS360 `codex/source-sync-20261111` dalına normal push edildi; uzak ref aynı SHA ile doğrulandı.
+
+### 7 Aralık 2026 — Sağlık kaydı liste kapsamı regresyonu (WIP)
+
+- `/api/infirmary/health-records` için geçici DB regresyonu eklendi: sağlık yetkili bir kullanıcının filtresiz listesinde yalnız kendi erişim kapsamındaki sentetik kayıt dönüyor; başka kurumun öğrenci ID'siyle doğrudan filtre de boş dönüyor. Koruma, ORM oturumundaki tenant/branch kriterlerinin `student_id` ilişkisine uygulanmasını doğruluyor.
+- Hedefli koşu `test_health_record_list_does_not_disclose_other_organization_records`: **1 passed, 1 PostgreSQL varyantı skipped** (yerel test PostgreSQL'i yok). Gerçek kişi/üretim verisi kullanılmadı.
+- Bu yalnız kayıt listeleme kapsam regresyonudur; diğer sağlık uçlarının tam testi, alan şifrelemesi ve KVKK/işletme kabulü değildir. Canlı, Oracle ve kurulu APK kullanılmadı. Remote checkpoint SHA ayrıca yazılacak.

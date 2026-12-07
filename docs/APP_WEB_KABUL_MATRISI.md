@@ -864,3 +864,8 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Geçici SQLite hedefli test: **2 passed, 2 PostgreSQL varyantı skipped** (test DB bağlantısı sağlanmadı). Canlı/Oracle/kurulu APK ve gerçek öğrenci verisi kullanılmadı.
 - KVKK kabulü hâlâ **KABUL EDİLMEDİ**; diğer sağlık uçları, altyapı şifrelemesi, saklama/imha ve işletme/hukuk kanıtları ayrıca kapanmalıdır.
 - Kod commit'i `00f7c21ff2186bb519e8ba268a641b2b3fd6635f` SCS360 `codex/source-sync-20261111` dalına normal push edildi ve uzak SHA doğrulandı.
+
+### 7 Aralık 2026 — Sağlık kaydı kurum kapsamı (WIP)
+
+- Genel `/api/infirmary/health-records` listesi ve başka kurum öğrencisi ID'siyle doğrudan sorgu, yalnız geçici SQLite fixture'ında doğrulandı: **1 geçti, 1 PostgreSQL varyantı atlandı** (test DB'si yok).
+- KVKK sonucu değişmedi: **KABUL EDİLMEDİ**. Bu dar test tüm sağlık uçlarını, saha altyapısını veya operasyonel/hukuki yükümlülükleri kabul etmez.

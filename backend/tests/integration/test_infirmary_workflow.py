@@ -51,6 +51,25 @@ async def test_health_record_path_cannot_create_a_different_child_and_upsert_is_
     assert denied.status_code in {403, 404}
 
 
+async def test_health_record_list_does_not_disclose_other_organization_records(infirmary_client):
+    client, sessions, data = infirmary_client
+    async with sessions() as db:
+        own = HealthRecord(student_id=data["children"][0].id, allergies="Synthetic own record")
+        foreign = HealthRecord(student_id=data["stranger"].id, allergies="Synthetic foreign record")
+        db.add_all([own, foreign])
+        await db.commit()
+
+    auth = headers(data["nurse"])
+    listed = await client.get("/api/infirmary/health-records", headers=auth)
+    assert listed.status_code == 200, listed.text
+    assert [row["id"] for row in listed.json()["data"]] == [str(own.id)]
+
+    direct = await client.get("/api/infirmary/health-records", headers=auth,
+        params={"student_id": str(data["stranger"].id)})
+    assert direct.status_code == 200, direct.text
+    assert direct.json()["data"] == []
+
+
 async def test_medication_log_cannot_reference_another_childs_schedule(infirmary_client):
     client, _, data = infirmary_client
     auth = headers(data["nurse"])
