@@ -3,11 +3,11 @@
 No card details are accepted or stored. Initialization commits its reservation
 before the network call so normal school writes do not wait on the provider.
 """
-from datetime import UTC, datetime, timedelta
-from decimal import Decimal, InvalidOperation
 import hashlib
 import hmac
 import json
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -15,11 +15,19 @@ from sqlalchemy import inspect, select
 
 from app.application.services import platform_service as platform
 from app.application.services import subscription_billing_service as billing
-from app.application.services.subscription_access import utc
 from app.application.services.online_payment_service import token_hash
-from app.core.config import get_settings
-from app.core.exceptions import AppException, ConflictException, ForbiddenException, NotFoundException
-from app.domain.entities.saas import OrganizationSubscription, SubscriptionCheckout, SubscriptionInvoice
+from app.application.services.subscription_access import utc
+from app.core.exceptions import (
+    AppException,
+    ConflictException,
+    ForbiddenException,
+    NotFoundException,
+)
+from app.domain.entities.saas import (
+    OrganizationSubscription,
+    SubscriptionCheckout,
+    SubscriptionInvoice,
+)
 from app.infrastructure.models.models import AuditLog
 
 ACTIVE = {"INITIALIZING", "PENDING", "REVIEW", "PAID", "PAID_REVIEW"}
@@ -35,9 +43,16 @@ def result(row, attempt=None, **extra):
         "checkout_id": str(attempt.id) if attempt else None, **extra}
 
 
-def fingerprint(user, invoice_id, body):
+def fingerprint(user, invoice_id, body, encryption_key):
     content = {"user": str(user.id), "invoice": str(invoice_id), "buyer": body.model_dump(mode="json", exclude={"request_id", "client_channel"})}
-    return hmac.new(get_settings().JWT_SECRET_KEY.encode(), json.dumps(content, sort_keys=True).encode(), hashlib.sha256).hexdigest()
+    # Checkout idempotency fingerprints contain low-entropy identity data. Use
+    # a domain-separated key derived from the dedicated checkout secret, never
+    # the JWT signing key, so a token-signing key incident does not enable
+    # offline guesses against audit digests.
+    if not encryption_key:
+        raise AppException("Üyelik ödeme parmak izi anahtarı yapılandırılmamış", status_code=503)
+    fingerprint_key = hmac.new(encryption_key.encode("ascii"), b"scs360/saas-checkout/request-fingerprint/v1\0", hashlib.sha256).digest()
+    return hmac.new(fingerprint_key, json.dumps(content, sort_keys=True).encode(), hashlib.sha256).hexdigest()
 
 
 async def current_member(db, org_id):
@@ -88,7 +103,7 @@ async def initialize(db, user, invoice_id, body, ip, gateway):
         return result(row)
     if row.status != "PENDING":
         raise ConflictException("Ödeme talebi şu anda yeni tahsilata açık değil")
-    digest = fingerprint(user, row.id, body)
+    digest = fingerprint(user, row.id, body, gateway.source.SAAS_CHECKOUT_ENCRYPTION_KEY)
     previous = (await db.execute(select(AuditLog).where(AuditLog.id == body.request_id))).scalar_one_or_none()
     if previous:
         values = previous.new_values or {}

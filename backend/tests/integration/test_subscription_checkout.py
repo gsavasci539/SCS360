@@ -1,24 +1,44 @@
 import asyncio
-from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 import hashlib
 import hmac
 import json
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
 from cryptography.fernet import Fernet
-
-from test_subscription_billing import prepare  # noqa: F401
-from test_saas_platform import platform_client  # noqa: F401
-from test_material_files import materials_client, headers  # noqa: F401
+from test_material_files import headers, materials_client  # noqa: F401
 from test_parent_homework_outbox import portal_db  # noqa: F401
+from test_saas_platform import platform_client  # noqa: F401
+from test_subscription_billing import prepare  # noqa: F401
+
+from app.application.schemas.saas import SubscriptionCheckoutStart
 from app.application.services.saas_gateway import SaasGateway, get_saas_gateway
+from app.application.services.subscription_checkout_service import fingerprint
 from app.core.exceptions import AppException
-from app.domain.entities.saas import OrganizationSubscription, SubscriptionCheckout, SubscriptionInvoice
+from app.domain.entities.saas import (
+    OrganizationSubscription,
+    SubscriptionCheckout,
+    SubscriptionInvoice,
+)
 from app.infrastructure.models.models import AuditLog
 from app.main import app
+
+
+def test_checkout_identity_fingerprint_isolated_from_jwt_signing_key():
+    checkout_key = Fernet.generate_key().decode()
+    user, invoice = SimpleNamespace(id=uuid4()), uuid4()
+    body = SubscriptionCheckoutStart(request_id=uuid4(), identity_number="11111111111", phone="+905000000000",
+        address="Synthetic billing address", city="Istanbul", country="Turkey")
+
+    first = fingerprint(user, invoice, body, checkout_key)
+    # Rotating the JWT signer is not an input: identity-bearing checkout
+    # digests remain bound only to the payment-specific secret.
+    assert fingerprint(user, invoice, body, checkout_key) == first
+
+    assert fingerprint(user, invoice, body, Fernet.generate_key().decode()) != first
 
 
 class Gateway(SaasGateway):

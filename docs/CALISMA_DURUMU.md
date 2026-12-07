@@ -1822,3 +1822,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 - Sağlık dosyası liste API'sinde başka kurum kaydının sızmadığı ve yabancı öğrenci ID'sine filtrelenince kayıt dönmediği geçici SQLite ile doğrulandı: **1 passed, 1 PostgreSQL varyantı skipped**. Üretim/veri sahibi kaydı kullanılmadı.
 - Bu test tenant/şube ORM guard'ının `student_id` üzerinden sağlık kayıtlarına uygulanmasını güvenceye alır; tam sağlık API veya KVKK kabulü değildir. Test ve kayıt checkpoint'i `062bcfc2aa6ae828d46161068cace3d9d4e6fb87` SCS360 `codex/source-sync-20261111` dalına normal push edildi; uzak SHA doğrulandı.
+
+### 7 Aralık 2026 — SaaS checkout HMAC anahtar ayrımı
+
+- Kimlik/TCKN içeren ödeme tekrar-deneme fingerprint'i JWT anahtarı yerine SaaS ödeme şifreleme anahtarından alan ayrımlı türetiliyor; ham kimlik audit kayıtlarına alınmıyor. Yeni secret/deploy ayarı gerekmedi.
+- İzole test: abonelik checkout **16 passed / 15 PostgreSQL skipped**; TCKN şifreleme/gizleme/owner erişimi/audit/silme **6 passed / 3 PostgreSQL skipped**. Test verisi sentetik, gateway sahte; gerçek ödeme yapılmadı.
+- Bu teknik checkpoint KVKK onayı değildir. Sağlık alanı DB şifrelemesi, saha dış TLS/WAF/DNSSEC, saklama-imha, gerçek sağlayıcı ve hukuk/işletme kanıtları açık. Canlı, Oracle ve kurulu APK değişmedi. Kod ve docs push/remote doğrulaması bekliyor.
