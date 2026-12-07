@@ -1821,4 +1821,4 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 ### 7 Aralık 2026 — Sağlık listesi tenant sınırı regresyonu (WIP)
 
 - Sağlık dosyası liste API'sinde başka kurum kaydının sızmadığı ve yabancı öğrenci ID'sine filtrelenince kayıt dönmediği geçici SQLite ile doğrulandı: **1 passed, 1 PostgreSQL varyantı skipped**. Üretim/veri sahibi kaydı kullanılmadı.
-- Bu test tenant/şube ORM guard'ının `student_id` üzerinden sağlık kayıtlarına uygulanmasını güvenceye alır; tam sağlık API veya KVKK kabulü değildir. Kod/docs push ve SHA doğrulaması devam ediyor.
+- Bu test tenant/şube ORM guard'ının `student_id` üzerinden sağlık kayıtlarına uygulanmasını güvenceye alır; tam sağlık API veya KVKK kabulü değildir. Test ve kayıt checkpoint'i `062bcfc2aa6ae828d46161068cace3d9d4e6fb87` SCS360 `codex/source-sync-20261111` dalına normal push edildi; uzak SHA doğrulandı.

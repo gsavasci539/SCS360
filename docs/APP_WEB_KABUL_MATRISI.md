@@ -869,3 +869,4 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 - Genel `/api/infirmary/health-records` listesi ve başka kurum öğrencisi ID'siyle doğrudan sorgu, yalnız geçici SQLite fixture'ında doğrulandı: **1 geçti, 1 PostgreSQL varyantı atlandı** (test DB'si yok).
 - KVKK sonucu değişmedi: **KABUL EDİLMEDİ**. Bu dar test tüm sağlık uçlarını, saha altyapısını veya operasyonel/hukuki yükümlülükleri kabul etmez.
+- Test ve kayıt checkpoint'i `062bcfc2aa6ae828d46161068cace3d9d4e6fb87` SCS360 `codex/source-sync-20261111` dalına normal push edildi; uzak SHA doğrulandı.
