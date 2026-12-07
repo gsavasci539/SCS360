@@ -876,3 +876,4 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Tekrar-deneme fingerprint anahtarı JWT imza anahtarından ayrıldı; dedicated SaaS checkout secret ile alan ayrımlı HMAC kullanılıyor. Kimlik numarası test harici log/audit gövdesine yazılmıyor.
 - İzole SQLite doğrulaması: checkout **16 geçti, 15 PostgreSQL vakası atlandı**; TCKN ciphertext/gizleme/owner+parola+amaç/audit/silme **6 geçti, 3 PostgreSQL vakası atlandı**. Harici ödeme yapılmadı.
 - KVKK sonucu **KABUL EDİLMEDİ** olarak kalır; diğer teknik ve işletme/hukuk kanıtları tamamlanmadı.
+- Kod/test commit'i `74a9c2fd636d0bafbe2ff3a0ea6f264367dc2537` SCS360 `codex/source-sync-20261111` dalında doğrulandı.

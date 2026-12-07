@@ -1828,3 +1828,4 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Kimlik/TCKN içeren ödeme tekrar-deneme fingerprint'i JWT anahtarı yerine SaaS ödeme şifreleme anahtarından alan ayrımlı türetiliyor; ham kimlik audit kayıtlarına alınmıyor. Yeni secret/deploy ayarı gerekmedi.
 - İzole test: abonelik checkout **16 passed / 15 PostgreSQL skipped**; TCKN şifreleme/gizleme/owner erişimi/audit/silme **6 passed / 3 PostgreSQL skipped**. Test verisi sentetik, gateway sahte; gerçek ödeme yapılmadı.
 - Bu teknik checkpoint KVKK onayı değildir. Sağlık alanı DB şifrelemesi, saha dış TLS/WAF/DNSSEC, saklama-imha, gerçek sağlayıcı ve hukuk/işletme kanıtları açık. Canlı, Oracle ve kurulu APK değişmedi. Kod ve docs push/remote doğrulaması bekliyor.
+- Kod/test commit'i `74a9c2fd636d0bafbe2ff3a0ea6f264367dc2537` SCS360 `codex/source-sync-20261111` dalında doğrulandı; dal push sonrası temiz.
