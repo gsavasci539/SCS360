@@ -877,3 +877,14 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - İzole SQLite doğrulaması: checkout **16 geçti, 15 PostgreSQL vakası atlandı**; TCKN ciphertext/gizleme/owner+parola+amaç/audit/silme **6 geçti, 3 PostgreSQL vakası atlandı**. Harici ödeme yapılmadı.
 - KVKK sonucu **KABUL EDİLMEDİ** olarak kalır; diğer teknik ve işletme/hukuk kanıtları tamamlanmadı.
 - Kod/test commit'i `74a9c2fd636d0bafbe2ff3a0ea6f264367dc2537` SCS360 `codex/source-sync-20261111` dalında doğrulandı.
+### 7 Aralık 2026 — Güvenlik kabul matrisi ek kontrolü (WIP)
+
+| Alan | Bu turdaki kontrol | Sonuç / sınır |
+|---|---|---|
+| Sağlık API rol/tenant regresyonları | Geçici SQLite: infirmary workflow, student profile privacy, student address | 13 geçti, 13 PostgreSQL varyantı atlandı; bu üç test kümesi dışında tam API kabulü değildir |
+| Frontend bağımlılıkları | npm audit --ignore-scripts | 0 bilinen açık |
+| Backend bağımlılıkları | pip-audit denemesi | Araç bu ortamda kurulu değil; CVE taraması açık |
+| Hassas sağlık verisinin DB saklaması | ORM alanları ve migration gereksinimi incelendi | Açık metin saklama; DB/volume şifrelemesi doğrulanmadı. Key/atomik migration/rotation/restore testi bekliyor |
+| KVKK ve canlı altyapı | Bu turda dış/işletme kanıtı alınmadı | Kabul edilmedi; canlıya/Oracle'a/kurulu APK'ya erişilmedi |
+
+\n

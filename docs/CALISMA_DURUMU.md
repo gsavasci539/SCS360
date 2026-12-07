@@ -1829,3 +1829,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - İzole test: abonelik checkout **16 passed / 15 PostgreSQL skipped**; TCKN şifreleme/gizleme/owner erişimi/audit/silme **6 passed / 3 PostgreSQL skipped**. Test verisi sentetik, gateway sahte; gerçek ödeme yapılmadı.
 - Bu teknik checkpoint KVKK onayı değildir. Sağlık alanı DB şifrelemesi, saha dış TLS/WAF/DNSSEC, saklama-imha, gerçek sağlayıcı ve hukuk/işletme kanıtları açık. Canlı, Oracle ve kurulu APK değişmedi. Kod ve docs push/remote doğrulaması bekliyor.
 - Kod/test commit'i `74a9c2fd636d0bafbe2ff3a0ea6f264367dc2537` SCS360 `codex/source-sync-20261111` dalında doğrulandı; dal push sonrası temiz.
+### 7 Aralık 2026 — Sağlık uçları güvenlik regresyonu ve saklama incelemesi (WIP)
+
+- İzole SQLite sağlık/API güvenlik testleri: **13 passed, 13 PostgreSQL variants skipped**. Frontend bağımlılık taraması npm audit --ignore-scripts: **0 vulnerability**. Backend CVE taraması çalışmadı; pip-audit ortamda kurulu değil.
+- Kaynak incelemesi sağlık notu, sağlık dosyası, ilaç ve revir klinik değerlerinin DB ORM katmanında şifrelenmediğini doğruladı. Uygulama alan şifrelemesi ayrı secret ve veri migration/rotation gerektiriyor; üretim anahtarı bulunmadığından bu turda şema değişikliği yapılmadı.
+- KVKK kabulü **KABUL EDİLMEDİ**. Canlı sunucu, Oracle ve kurulu APK kullanılmadı. Testler sentetik/geçici DB ile sınırlı; PostgreSQL davranışı doğrulanmadı.
+- Kod değişikliği yok; önceki uzak ref 1bee555c366e980dccb0915f24ad3d5e76161983. Bu belge checkpoint'i push edilince yeni uzak SHA eklenecek. Sıradaki somut iş: yalnız test PostgreSQL'i ve ayrı test key'iyle sağlık alanı için migration + API sözleşmesi + restore/rotation tasarımı ve doğrulaması.
