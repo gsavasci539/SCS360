@@ -67,6 +67,17 @@ async def test_smtp_provider_builds_tls_email_without_network(monkeypatch):
     assert message["From"] == "SCS360 Test <noreply@test.invalid>"
     assert message["Subject"] == "İzole deneme"
     assert "yalnız test taşıyıcısında" in message.get_body().get_content()
+    assert "SCS<span" in message.get_body("html").get_content()
+    assert "E-POSTA BİLDİRİMİ" in message.get_body("html").get_content()
+
+
+def test_html_email_escapes_subject_and_body_as_text():
+    message = email_provider.build_email_message("SCS360", "noreply@test.invalid",
+        "recipient@test.invalid", "<script>başlık</script>", "<img src=x onerror=alert(1)>")
+    html_body = message.get_body("html").get_content()
+    assert "&lt;script&gt;başlık&lt;/script&gt;" in html_body
+    assert "&lt;img src=x onerror=alert(1)&gt;" in html_body
+    assert "<script>" not in html_body and "<img src=x" not in html_body
 
 
 @pytest.mark.asyncio
