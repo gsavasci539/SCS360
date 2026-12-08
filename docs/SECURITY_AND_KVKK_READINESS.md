@@ -510,3 +510,10 @@ Bu inceleme kaynak ağacı ve önceki salt-okunur canlı gözlemle sınırlıdı
 - Sahte taşıyıcılı testler: **4 passed**; 465 implicit TLS, 587 STARTTLS, mesaj/kimlik doğrulama, kapalı gönderimde ağ çağrısı olmaması ve gizli hata yanıtı kapsandı. Gerçek SMTP sunucusuna tek bağlantı denemesi zaman aşımına uğradı; ileti gönderilmedi ve teslim OTP'si üretilmedi.
 - Yerel .env anahtar/değerleri rapora yazılmadı. E-posta uçtan uca kabul edilmedi; ağ erişim engeli veya bağlantı yolu sorunu çözülmeli.
 - Canlı/Oracle/kurulu APK kullanılmadı; gerçek posta yok.
+
+### 8 Aralık 2026 — Responsive HTML e-posta tasarımı ve SMTP denemesi (WIP)
+
+- E-posta sağlayıcısı artık plain-text alternatif yanında SCS360 markalı, dar ekran uyumlu HTML ileti oluşturuyor. Şablon dış görsel/izleyici yüklemiyor; konu ve gövde HTML'e yazılırken escape ediliyor.
+- İzole SMTP şablon/regresyon testleri: **5 passed** (465 implicit TLS, 587 STARTTLS, gönderim kapalı, taşıma hatası ve HTML enjeksiyon kaçışı).
+- Kullanıcının verdiği tam Güzel Hosting SMTP endpoint'i `mt-odin-win.guzelhosting.com:465` ile bir test iletisi SMTP tarafından kabul edildi. Gmail gelen kutusu/Spam teslimi ayrıca doğrulanmadı. Gönderilen kısa test kodu bu dokümana kaydedilmedi ve uygulama oturum/şifre sıfırlama kodu değildir.
+- HTML tasarım ve test commit'i 64ef02e8191fda33260f15c83e63902ef94e3961 uzak dalda doğrulandı. Canlı uygulama/Oracle/kurulu APK deploy edilmedi.

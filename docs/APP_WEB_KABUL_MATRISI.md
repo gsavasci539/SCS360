@@ -902,3 +902,11 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 | 465 implicit TLS / 587 STARTTLS / ağsız taşıyıcı regresyonları | 4 geçti |
 | Gerçek SMTP 465 erişimi | Bağlantı zaman aşımı; ileti gönderilmedi |
 | Alıcı kutusu teslimi ve uygulama OTP/sıfırlama entegrasyonu | Kabul edilmedi; gerçek test yok |
+
+### 8 Aralık 2026 — Markalı e-posta tasarımı (WIP)
+
+| Kontrol | Sonuç / sınır |
+|---|---|
+| Responsive HTML + text alternative / escaping | 5 test geçti; dış resim ve takipçi yok |
+| SMTP endpoint testi | Güzel Hosting `mt-odin-win.guzelhosting.com:465` tek iletiyi kabul etti |
+| Gmail gelen kutusu/Spam ve gerçek uygulama OTP entegrasyonu | Teslim kanıtı yok; uygulama OTP'si gönderilmedi |

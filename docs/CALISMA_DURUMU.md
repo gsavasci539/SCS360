@@ -1846,3 +1846,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - SMTP sağlayıcısı 465 için doğrulanmış TLS ile SMTP_SSL kullanıyor; 587 için STARTTLS korunuyor. Auth kullanıcı adı tanımlı ama parola boşsa başarısız oluyor.
 - Ağsız testler **4 geçti**. SMTP sunucusuna bir TLS bağlantı denemesi timeout oldu; hiçbir ileti gönderilmedi, OTP üretilmedi. Ortam anahtarları rapora/loga alınmadı.
 - Sonraki adım: test ortamından SMTP 465 erişimi sağlanınca yalnız bir gerçek test postası göndermek. Sohbette açığa çıkan eski parola kullanılmamalı; döndürülmüş secret kullan.
+
+### 8 Aralık 2026 — SCS360 e-posta tasarımı ve test gönderimi (WIP)
+
+- SMTP mesajı SCS360 branded, responsive HTML + plain-text alternative olarak oluşturuluyor. İçerik HTML escape edildi; uzak resim/izleme pikseli yok. Test: **5 passed**.
+- Doğru sağlayıcı endpoint'i `mt-odin-win.guzelhosting.com:465` kullanıldığında tek tasarım-test mesajı SMTP sunucusu tarafından kabul edildi. Alıcı Gmail teslim/Spam doğrulaması yapılmadı. OTP yalnız e-posta tasarım testi içindir; uygulama auth/şifre sıfırlamada geçerli değil ve kod devam kaydına alınmadı.
+- Kod commit'i 64ef02e8191fda33260f15c83e63902ef94e3961 uzak `codex/source-sync-20261111` ref'inde doğrulandı. Canlıya, Oracle'a veya kurulu APK'ya dağıtım yapılmadı.
