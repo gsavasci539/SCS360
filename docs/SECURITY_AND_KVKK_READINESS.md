@@ -503,3 +503,10 @@ Bu inceleme kaynak ağacı ve önceki salt-okunur canlı gözlemle sınırlıdı
 - SMTP sağlayıcısı, gerçek SMTP ağına bağlanmadan CapturingSMTP test çiftine gönderildi. TLS başlangıcı, zarf/başlık/gövde, yalnız .invalid alıcı, yapılandırma kapalıyken bağlantı kurmama ve taşıma hatasında gizli bilgi içermeyen yanıt doğrulandı: **3 passed**.
 - Bu, SMTP sağlayıcı kodunun yerel testidir; gerçek posta kutusuna teslimat, DNS/TLS sertifikası, sağlayıcı kimlik bilgisi veya uçtan uca sıfırlama/ makbuz akışı kabulü değildir. Bildirim outbox dispatcher'ı SMTP sağlayıcısını kullanır. Eski NotificationService sınıfında TODO metotları bulunuyor; uygulama çağrı noktası aramasında kullanımı doğrulanmadı.
 - Gerçek e-posta gönderilmedi. Test commit'i 25103b9f7aacd9bfaf81382493307a85197e7e88 uzak güvenlik dalında doğrulandı. Canlı/Oracle/kurulu APK kullanılmadı.
+
+### 8 Aralık 2026 — Güzel Hosting SMTP 465 izole test ve teslimat denemesi (WIP)
+
+- Sağlayıcının verdiği 465 portu için uygulama SMTP_SSL ve sertifika doğrulaması kullanacak şekilde genişletildi; 587 STARTTLS davranışı korunuyor. SMTP kullanıcı adı varken parola eksikse gönderim denemesi reddediliyor.
+- Sahte taşıyıcılı testler: **4 passed**; 465 implicit TLS, 587 STARTTLS, mesaj/kimlik doğrulama, kapalı gönderimde ağ çağrısı olmaması ve gizli hata yanıtı kapsandı. Gerçek SMTP sunucusuna tek bağlantı denemesi zaman aşımına uğradı; ileti gönderilmedi ve teslim OTP'si üretilmedi.
+- Yerel .env anahtar/değerleri rapora yazılmadı. E-posta uçtan uca kabul edilmedi; ağ erişim engeli veya bağlantı yolu sorunu çözülmeli.
+- Canlı/Oracle/kurulu APK kullanılmadı; gerçek posta yok.

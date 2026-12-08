@@ -1840,3 +1840,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Yeni backend birim testleri, SMTP TLS/mesaj oluşumunu sahte SMTP taşıyıcısıyla; devre dışı teslimatta ağa çıkılmadığını ve hataların sır sızdırmadığını doğruladı: **3 passed**. Gerçek alıcıya e-posta gönderilmedi.
 - Bu test SMTP sağlayıcısını kapsar; gerçek kutu teslimi veya sağlayıcı kabulü değildir. Eski NotificationService sınıfındaki TODO metotları ayrıca incelenmeli; aktif çağrı noktası bu aramada doğrulanmadı.
 - Test commit'i 25103b9f7aacd9bfaf81382493307a85197e7e88 SCS360 codex/source-sync-20261111 dalına normal push edildi; uzak SHA eşleşti. Sıradaki somut adım: gizli olmayan kontrollü bir SMTP sandbox'ı varsa orada gerçek test kutusuna teslim/başlık doğrulaması; yoksa outbox uçtan uca fake-provider testini eklemek.
+
+### 8 Aralık 2026 — Güzel Hosting SMTP 465 desteği ve tek teslimat denemesi (WIP)
+
+- SMTP sağlayıcısı 465 için doğrulanmış TLS ile SMTP_SSL kullanıyor; 587 için STARTTLS korunuyor. Auth kullanıcı adı tanımlı ama parola boşsa başarısız oluyor.
+- Ağsız testler **4 geçti**. SMTP sunucusuna bir TLS bağlantı denemesi timeout oldu; hiçbir ileti gönderilmedi, OTP üretilmedi. Ortam anahtarları rapora/loga alınmadı.
+- Sonraki adım: test ortamından SMTP 465 erişimi sağlanınca yalnız bir gerçek test postası göndermek. Sohbette açığa çıkan eski parola kullanılmamalı; döndürülmüş secret kullan.

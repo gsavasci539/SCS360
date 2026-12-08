@@ -23,9 +23,23 @@ class SmtpEmailProvider(NotificationProvider):
             msg["Subject"] = subject or "SCS360 Bildirimi"
             msg.attach(MIMEText(body, "plain", "utf-8"))
             def deliver():
-                with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=settings.NOTIFICATION_TIMEOUT_SECONDS) as server:
-                    server.starttls(context=ssl.create_default_context())
+                context = ssl.create_default_context()
+                if settings.SMTP_PORT == 465:
+                    server_context = smtplib.SMTP_SSL(
+                        settings.SMTP_HOST, settings.SMTP_PORT,
+                        timeout=settings.NOTIFICATION_TIMEOUT_SECONDS, context=context
+                    )
+                else:
+                    server_context = smtplib.SMTP(
+                        settings.SMTP_HOST, settings.SMTP_PORT,
+                        timeout=settings.NOTIFICATION_TIMEOUT_SECONDS
+                    )
+                with server_context as server:
+                    if settings.SMTP_PORT != 465:
+                        server.starttls(context=context)
                     if settings.SMTP_USER:
+                        if not settings.SMTP_PASSWORD:
+                            raise ValueError("SMTP password is required when authentication is enabled")
                         server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
                     server.send_message(msg)
             await asyncio.to_thread(deliver)

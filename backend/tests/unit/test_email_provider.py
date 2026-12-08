@@ -34,6 +34,12 @@ class CapturingSMTP:
         return {}
 
 
+class CapturingSMTPSSL(CapturingSMTP):
+    def __init__(self, host, port, timeout, context):
+        super().__init__(host, port, timeout)
+        self.ssl_context = context
+
+
 @pytest.mark.asyncio
 async def test_smtp_provider_builds_tls_email_without_network(monkeypatch):
     CapturingSMTP.instances.clear()
@@ -73,6 +79,27 @@ async def test_smtp_provider_does_not_connect_when_delivery_is_disabled(monkeypa
 
     assert result.success is False
     assert CapturingSMTP.instances == []
+
+
+@pytest.mark.asyncio
+async def test_smtp_provider_uses_implicit_tls_on_port_465(monkeypatch):
+    CapturingSMTP.instances.clear()
+    monkeypatch.setattr(email_provider.smtplib, "SMTP_SSL", CapturingSMTPSSL)
+    monkeypatch.setattr(email_provider.settings, "NOTIFICATION_DELIVERY_ENABLED", True)
+    monkeypatch.setattr(email_provider.settings, "SMTP_HOST", "scs360.com.tr")
+    monkeypatch.setattr(email_provider.settings, "SMTP_PORT", 465)
+    monkeypatch.setattr(email_provider.settings, "SMTP_FROM_EMAIL", "noreply@scs360.com.tr")
+    monkeypatch.setattr(email_provider.settings, "SMTP_USER", "noreply@scs360.com.tr")
+    monkeypatch.setattr(email_provider.settings, "SMTP_PASSWORD", "test-only-password")
+
+    result = await SmtpEmailProvider().send("recipient@test.invalid", "TLS test", "No network")
+
+    assert result.success is True
+    smtp = CapturingSMTP.instances[0]
+    assert (smtp.host, smtp.port) == ("scs360.com.tr", 465)
+    assert smtp.ssl_context is not None
+    assert smtp.tls_context is None
+    assert smtp.credentials == ("noreply@scs360.com.tr", "test-only-password")
 
 
 @pytest.mark.asyncio

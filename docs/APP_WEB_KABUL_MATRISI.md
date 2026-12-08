@@ -894,3 +894,11 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 |---|---|---|
 | SMTP sağlayıcı | Ağ çağrısı sahte SMTP ile kesildi; TLS/message/auth/disabled/error paths | 3 geçti; gerçek e-posta gönderilmedi |
 | Uçtan uca teslimat | Alıcı posta kutusu ve sağlayıcı sandbox | Bu turda çalıştırılmadı; kabul edilmedi |
+
+### 8 Aralık 2026 — SMTP implicit TLS kontrolü (WIP)
+
+| Kontrol | Sonuç |
+|---|---|
+| 465 implicit TLS / 587 STARTTLS / ağsız taşıyıcı regresyonları | 4 geçti |
+| Gerçek SMTP 465 erişimi | Bağlantı zaman aşımı; ileti gönderilmedi |
+| Alıcı kutusu teslimi ve uygulama OTP/sıfırlama entegrasyonu | Kabul edilmedi; gerçek test yok |
