@@ -934,3 +934,4 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 | Bağımlılık taraması | `npm install` sonrası audit | 0 bilinen açık |
 | Dış kabul | Gerçek posta, PostgreSQL, Android cihaz, canlı yayın | Açık; yalnız localhost testinde çalışıldı |
 | Kaynak push | Authenticator QR UI ve test/dokümantasyon | SCS360 `1c56674361d427cb38a911cf51aaa0637a9e39a1` remote ref doğrulandı; mobil kaynakta değişiklik yok |
+| Yerel e-posta MFA | SMTP 465 / 587 erişim kontrolü | TCP bağlantısı zaman aşımı; OTP gönderilmedi; SMTP çıkış erişimi veya güvenilir relay bekliyor |

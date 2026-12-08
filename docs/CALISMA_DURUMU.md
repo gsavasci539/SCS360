@@ -1870,3 +1870,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Kullanıcı test ortamı aynı localhost SQLite ortamıdır. MFA setup yanıtı bir kez gösterilen hassas sır içerir; sayfa/QR yalnız güvenilen cihaza gösterilmeli ve başkalarıyla paylaşılmamalıdır. SMTP kapalı olduğundan yalnız Authenticator kullanıcı akışı denenebilir.
 - UI düzeltmesi SCS360 `codex/source-sync-20261111` dalına normal push edildi: `1c56674361d427cb38a911cf51aaa0637a9e39a1`; `git ls-remote` aynı SHA'yı doğruladı. Mobil repo değişmedi, uzak SHA `752565cc51b6679f5d7a23ec22eece6bd5f933e1` olarak korundu.
 - Açık localhost tarayıcı sekmesine bu ortamdan erişim sağlanamadı; QR UI doğrulaması Vitest SVG testi ve production frontend build ile yapıldı. Kullanıcı yerel sayfayı yenileyip Authenticator kurulumunu başlattığında QR ekranda görünmelidir. Canlıya/Oracle'a/kurulu APK'ya dokunulmadı.
+
+### 9 Aralık 2026 — Local MFA e-posta denemesi (WIP)
+
+- Yerel API süreci `NOTIFICATION_DELIVERY_ENABLED=false` ile başlatıldığı için MFA e-posta kurulumu gönderimden önce kapalıydı. Kullanıcının özel `.env` SMTP ayarlarının değerleri rapora alınmadan kontrol edildi.
+- Bu Windows çalışma ortamından ayarlı sağlayıcıya SMTP 465 ve STARTTLS 587 TCP bağlantıları zaman aşımına uğradı; SMTP kimlik doğrulaması kurulamadı ve OTP iletisi gönderilmedi. E-posta MFA yerel teslim kabulü açık. Authenticator/TOTP yolu etkilenmez.
+- Sonraki adım: SMTP çıkışına izin verilen ağ/host veya kurumun güvenli relay'i üzerinden izole test hesabıyla e-posta teslimini doğrulamak. Canlı API/Oracle'a veya kurulu APK'ya erişilmedi.
