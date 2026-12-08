@@ -1835,3 +1835,8 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Kaynak incelemesi sağlık notu, sağlık dosyası, ilaç ve revir klinik değerlerinin DB ORM katmanında şifrelenmediğini doğruladı. Uygulama alan şifrelemesi ayrı secret ve veri migration/rotation gerektiriyor; üretim anahtarı bulunmadığından bu turda şema değişikliği yapılmadı.
 - KVKK kabulü **KABUL EDİLMEDİ**. Canlı sunucu, Oracle ve kurulu APK kullanılmadı. Testler sentetik/geçici DB ile sınırlı; PostgreSQL davranışı doğrulanmadı.
 - Kod değişikliği yok; önceki uzak ref 1bee555c366e980dccb0915f24ad3d5e76161983. Rapor commit'i 57cd2f5b6fff41c3c63462e570198c809a6a5e6f uzak dalda doğrulandı. Sıradaki somut iş: yalnız test PostgreSQL'i ve ayrı test key'iyle sağlık alanı için migration + API sözleşmesi + restore/rotation tasarımı ve doğrulaması.
+### 8 Aralık 2026 — SMTP gönderim testi (WIP)
+
+- Yeni backend birim testleri, SMTP TLS/mesaj oluşumunu sahte SMTP taşıyıcısıyla; devre dışı teslimatta ağa çıkılmadığını ve hataların sır sızdırmadığını doğruladı: **3 passed**. Gerçek alıcıya e-posta gönderilmedi.
+- Bu test SMTP sağlayıcısını kapsar; gerçek kutu teslimi veya sağlayıcı kabulü değildir. Eski NotificationService sınıfındaki TODO metotları ayrıca incelenmeli; aktif çağrı noktası bu aramada doğrulanmadı.
+- Test commit'i 25103b9f7aacd9bfaf81382493307a85197e7e88 SCS360 codex/source-sync-20261111 dalına normal push edildi; uzak SHA eşleşti. Sıradaki somut adım: gizli olmayan kontrollü bir SMTP sandbox'ı varsa orada gerçek test kutusuna teslim/başlık doğrulaması; yoksa outbox uçtan uca fake-provider testini eklemek.

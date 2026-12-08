@@ -888,3 +888,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 | KVKK ve canlı altyapı | Bu turda dış/işletme kanıtı alınmadı | Kabul edilmedi; canlıya/Oracle'a/kurulu APK'ya erişilmedi |
 
 \n
+### 8 Aralık 2026 — E-posta sağlayıcısı testi (WIP)
+
+| Alan | Kontrol | Sonuç / sınır |
+|---|---|---|
+| SMTP sağlayıcı | Ağ çağrısı sahte SMTP ile kesildi; TLS/message/auth/disabled/error paths | 3 geçti; gerçek e-posta gönderilmedi |
+| Uçtan uca teslimat | Alıcı posta kutusu ve sağlayıcı sandbox | Bu turda çalıştırılmadı; kabul edilmedi |
