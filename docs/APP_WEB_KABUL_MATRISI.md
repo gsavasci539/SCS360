@@ -933,3 +933,4 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 | Web üretim derlemesi | TypeScript ve Vite | Başarılı; uyarılar bağımlılık yorum anotasyonlarıyla ilgili |
 | Bağımlılık taraması | `npm install` sonrası audit | 0 bilinen açık |
 | Dış kabul | Gerçek posta, PostgreSQL, Android cihaz, canlı yayın | Açık; yalnız localhost testinde çalışıldı |
+| Kaynak push | Authenticator QR UI ve test/dokümantasyon | SCS360 `1c56674361d427cb38a911cf51aaa0637a9e39a1` remote ref doğrulandı; mobil kaynakta değişiklik yok |
