@@ -1862,3 +1862,10 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - API-web commit'i `4261cdd2b9a56c302d9dacf826780007dec1ff0c`, mobil commit'i `752565cc51b6679f5d7a23ec22eece6bd5f933e1`; ikisi de `codex/source-sync-20261111` dalına normal push edildi ve `git ls-remote` ile aynı SHA doğrulandı.
 - Kullanıcı denemesi için backend ve Vite web ayrı test DB'siyle `127.0.0.1:5006` ve `127.0.0.1:5173` adreslerinde başlatıldı; `/health` ve web giriş sayfası **200** döndü. Sentetik yerel kullanıcı oluşturuldu; SMTP/gerçek e-posta kapalı. Kullanıcı Authenticator'ı hesap güvenliği ekranından kurup çıkış yaptıktan sonra yeniden girişte deneyebilir.
 - Bu test servisi yalnız çalışan yerel süreçtir: dış/LAN erişimi yok, canlı/Oracle ve kurulu APK kullanılmadı. Uygulamayı/donanımı kabul etmez; PostgreSQL, gerçek SMTP ve fiziksel Android kabulü açık kalır.
+
+### 9 Aralık 2026 — Authenticator kurulum QR kodu (WIP)
+
+- Hesap güvenliği sayfası `qrcode.react` 4.2.0 `QRCodeSVG` ile `otpauth://` kurulum URI'sini taranabilir QR olarak tarayıcı içinde çiziyor; QR içeriği bir dış QR servisine gönderilmiyor. Elle kurulum anahtarı ve Authenticator uygulamasına geçiş bağlantısı yedek seçenek olarak kaldı.
+- QR UI hedef testi **1 passed**; `npm run build` başarılı; npm audit **0 bilinen açık**. Test SVG/path varlığını ve harici görsel kaynağı olmadığını doğruladı.
+- Kullanıcı test ortamı aynı localhost SQLite ortamıdır. MFA setup yanıtı bir kez gösterilen hassas sır içerir; sayfa/QR yalnız güvenilen cihaza gösterilmeli ve başkalarıyla paylaşılmamalıdır. SMTP kapalı olduğundan yalnız Authenticator kullanıcı akışı denenebilir.
+- Sıradaki adım: bu UI düzeltmesini SCS360 normal kaynak dalına push edip uzak SHA'yı doğrulamak. Canlıya/Oracle'a/kurulu APK'ya dokunulmadı.
