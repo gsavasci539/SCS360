@@ -921,3 +921,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 | Web UI | E-posta veya Authenticator seçimi ve hesap güvenliğinden kurulum | Vitest 2 geçti; gerçek posta kutusu/sağlayıcı kabulü değil |
 | DB | Migration `043` | Yeni geçici SQLite DB'de doğrulandı; production PostgreSQL'e uygulanmadı |
 | Dış/cihaz kabulü | SMTP, PostgreSQL, Android fiziksel cihaz, Oracle/canlı | Açık; kurulu APK ve canlıya dokunulmadı |
+| Kaynak push | API/web ve Kotlin Android | SCS360 `4261cdd2b9a56c302d9dacf826780007dec1ff0c`; SCS360Mobile `752565cc51b6679f5d7a23ec22eece6bd5f933e1`; iki remote ref doğrulandı |
+| Kullanıcı test ortamı | Yalnız loopback API/web ve geçici SQLite | `127.0.0.1:5006` + `127.0.0.1:5173`, health/UI 200; dış/LAN erişimi yok, SMTP kapalı |
