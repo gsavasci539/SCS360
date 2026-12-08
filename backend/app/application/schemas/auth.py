@@ -12,6 +12,32 @@ class WebLoginRequest(LoginRequest):
     remember: bool = False
 
 
+class MfaLoginEmailRequest(BaseModel):
+    challenge_token: str = Field(min_length=40, max_length=128)
+
+
+class MfaLoginVerifyRequest(MfaLoginEmailRequest):
+    method: str = Field(pattern="^(email|authenticator)$")
+    code: str = Field(min_length=6, max_length=8, pattern="^[0-9]{6,8}$")
+
+
+class MfaSetupRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=4096)
+
+
+class MfaEmailConfirmRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=6, pattern="^[0-9]{6}$")
+
+
+class MfaAuthenticatorConfirmRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=6, pattern="^[0-9]{6}$")
+
+
+class MfaDisableRequest(MfaSetupRequest):
+    method: str = Field(pattern="^(email|authenticator)$")
+    code: str = Field(min_length=6, max_length=6, pattern="^[0-9]{6}$")
+
+
 class RefreshRequest(BaseModel):
     refresh_token: str
 

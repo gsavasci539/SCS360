@@ -28,6 +28,8 @@ from app.infrastructure.models.models import (
     RefreshToken,
     Role,
     User,
+    UserMfaChallenge,
+    UserMfaSetting,
     UserStatus,
 )
 
@@ -66,6 +68,13 @@ class AuthService:
         except IntegrityError as exc:
             raise ConflictException("Bu e-posta adresi kullanılıyor") from exc
         if email != saved.email:
+            setting = await self.db.get(UserMfaSetting, user_id)
+            if setting:
+                # A mailbox factor must be re-verified after changing the account address.
+                setting.email_enabled = False
+            await self.db.execute(update(UserMfaChallenge.__table__).where(
+                UserMfaChallenge.user_id == user_id, UserMfaChallenge.consumed_at.is_(None)
+            ).values(consumed_at=datetime.now(UTC)))
             await self.invalidate_account_tokens(user_id, revoke_sessions=False)
         return email
 
@@ -80,6 +89,9 @@ class AuthService:
     async def invalidate_account_tokens(self, user_id: UUID, *, revoke_sessions: bool) -> None:
         """Invalidate tokens in the transaction that locked and changed the account."""
         now = datetime.now(UTC)
+        await self.db.execute(update(UserMfaChallenge.__table__).where(
+            UserMfaChallenge.user_id == user_id, UserMfaChallenge.consumed_at.is_(None)
+        ).values(consumed_at=now))
         recovery = PasswordResetToken.__table__
         await self.db.execute(update(recovery).where(recovery.c.user_id == user_id, recovery.c.used_at.is_(None))
             .values(used_at=now))
@@ -94,7 +106,7 @@ class AuthService:
         await self.invalidate_account_tokens(user_id, revoke_sessions=True)
 
     async def login(
-        self, email: str, password: str, ip: str | None, user_agent: str | None
+        self, email: str, password: str, ip: str | None, user_agent: str | None, remember: bool = False
     ) -> dict:
         result = await self.db.execute(
             select(User)
@@ -122,13 +134,26 @@ class AuthService:
         if user.status != UserStatus.ACTIVE:
             raise UnauthorizedException("Hesabınız aktif değil")
 
-        # Skip last_login_at update due to UUID issues
-        # user.last_login_at = datetime.now(UTC)
-        self.db.add(LoginAttempt(email=email, ip_address=ip, user_agent=user_agent, success=True))
-
         saved = await self._lock_account(user.id)
         if saved.email != email.lower() or saved.password_hash != user.password_hash:
             raise UnauthorizedException("E-posta veya şifre hatalı")
+        from app.application.services.mfa_service import MfaService
+
+        challenge = await MfaService(self.db).start_login(user, remember=remember)
+        if challenge:
+            return challenge
+        return await self.issue_session(user, ip, user_agent)
+
+    async def issue_session(self, user: User, ip: str | None, user_agent: str | None) -> dict:
+        result = await self.db.execute(
+            select(User)
+            .options(selectinload(User.roles).selectinload(Role.permissions), selectinload(User.branches))
+            .where(User.id == user.id, User.deleted_at.is_(None))
+        )
+        user = result.scalar_one_or_none()
+        if not user or user.status != UserStatus.ACTIVE:
+            raise UnauthorizedException("Hesap aktif değil")
+        self.db.add(LoginAttempt(email=user.email, ip_address=ip, user_agent=user_agent, success=True))
         permissions = set()
         roles = []
         for role in effective_roles(user):

@@ -1852,3 +1852,11 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - SMTP mesajı SCS360 branded, responsive HTML + plain-text alternative olarak oluşturuluyor. İçerik HTML escape edildi; uzak resim/izleme pikseli yok. Test: **5 passed**.
 - Doğru sağlayıcı endpoint'i `mt-odin-win.guzelhosting.com:465` kullanıldığında tek tasarım-test mesajı SMTP sunucusu tarafından kabul edildi. Alıcı Gmail teslim/Spam doğrulaması yapılmadı. OTP yalnız e-posta tasarım testi içindir; uygulama auth/şifre sıfırlamada geçerli değil ve kod devam kaydına alınmadı.
 - Kod commit'i 64ef02e8191fda33260f15c83e63902ef94e3961 uzak `codex/source-sync-20261111` ref'inde doğrulandı. Canlıya, Oracle'a veya kurulu APK'ya dağıtım yapılmadı.
+
+### 8 Aralık 2026 — E-posta veya Authenticator ile MFA girişi (WIP)
+
+- Parola doğrulamasından sonra, hesap güvenliğinden önceden etkinleştirilmiş e-posta OTP ve/veya TOTP Authenticator seçenekleri sunulur. İkinci faktör doğrulanmadan web çerezi veya Android oturumu verilmez; kullanıcı girişte etkin yöntemler arasından seçim yapabilir.
+- Web güvenlik sayfası e-posta doğrulama ve Authenticator kurulum/kapatma akışlarını sunar. Android Kotlin ekranı aynı MFA API'sini kullanır; token/session yalnız ikinci faktör tamamlanınca kaydedilir. TOTP sırrı veritabanında ayrı Fernet anahtarıyla şifrelenir; `AUTHENTICATOR_ENCRYPTION_KEY` yoksa Authenticator kurulumu kullanılamaz. Kod denemeleri, süre ve tekrar kullanım sınırlandırılır.
+- Geçici SQLite backend MFA testleri **4 passed, 4 PostgreSQL variants skipped**; frontend MFA testleri **2 passed**; Android `NativeApiScopeTest` içindeki yeni MFA sözleşme testi geçti (değişmeyen 9 vaka önceki koşuda geçti). Temiz SQLite üzerinde Alembic `043` migration doğrulandı. `ruff` kurulu olmadığından Ruff kontrolü yapılamadı.
+- Sahte e-posta sağlayıcısı kullanıldı; gerçek SMTP/OTP teslimi, PostgreSQL varyantları, fiziksel cihaz ve kurulu APK kabulü değildir. Canlıya/Oracle'a/kurulu APK'ya dokunulmadı. KVKK ve dış güvenlik kabulleri önceki açık durumlarında kalır.
+- Sıradaki adım: API-web ve mobil kaynaklarını ayrı normal push ile yayımlayıp SHA'ları doğrulamak; sonra kullanıcı için yalnız localhost ve SQLite kullanan geçici test oturumu açmak.

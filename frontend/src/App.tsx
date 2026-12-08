@@ -84,6 +84,7 @@ const CardBalancePage = lazy(() => import("./features/operations/CardBalancePage
 const CanteenSalesPage = lazy(() => import("./features/operations/CanteenSalesPage").then((module) => ({ default: module.CanteenSalesPage })));
 const BusPage = lazy(() => import("./features/transport/BusPage").then((module) => ({ default: module.BusPage })));
 const SecurityPage = lazy(() => import("./features/security/SecurityPage").then((module) => ({ default: module.SecurityPage })));
+const AccountSecurityPage = lazy(() => import("./features/auth/AccountSecurityPage").then((module) => ({ default: module.AccountSecurityPage })));
 const DismissalPage = lazy(() => import("./features/security/DismissalPage").then((module) => ({ default: module.DismissalPage })));
 const TimetablePage = lazy(() => import("./features/academic/TimetablePage").then((module) => ({ default: module.TimetablePage })));
 const ExamsPage = lazy(() => import("./features/academic/ExamsPage").then((module) => ({ default: module.ExamsPage })));
@@ -138,6 +139,7 @@ export default function App() {
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
     <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route element={<ProtectedRoute />}>
+      <Route path="/account-security" element={<Suspense fallback={<LoadingState label="Güvenlik ayarları yükleniyor" />}><AccountSecurityPage /></Suspense>} />
       <Route path="/subscription" element={<Suspense fallback={<LoadingState label="Üyelik yükleniyor" />}><SubscriptionPage /></Suspense>} />
       <Route element={<SubscriptionGuard />}>
       <Route element={<PlatformModeGuard />}>

@@ -148,6 +148,7 @@ export function AppShell() {
             <button role="menuitem" className="btn btn-ghost" style={{ width: "100%", justifyContent: "flex-start" }} onClick={() => { setProfileOpen(false); setAccountDialog("profile"); }}><UserRound size={15} />Profil bilgileri</button>
             <button role="menuitem" className="btn btn-ghost" style={{ width: "100%", justifyContent: "flex-start" }} onClick={() => { setProfileOpen(false); setAccountDialog("password"); }}><KeyRound size={15} />Şifre değiştir</button>
             {!platformView && can("settings.read") && <button role="menuitem" className="btn btn-ghost" style={{ width: "100%", justifyContent: "flex-start" }} onClick={() => { setProfileOpen(false); navigate("/settings"); }}><PanelLeftClose size={15} />Kurum ayarları</button>}
+            <button role="menuitem" className="btn btn-ghost" style={{ width: "100%", justifyContent: "flex-start" }} onClick={() => { setProfileOpen(false); navigate("/account-security"); }}><ShieldCheck size={15} />Güvenlik ve doğrulama</button>
             <button role="menuitem" className="btn btn-ghost" style={{ width: "100%", justifyContent: "flex-start", color: "#a84141" }} onClick={logout} disabled={loggingOut}><LogOut size={15} />Çıkış yap</button>
           </div>}
         </div></div>

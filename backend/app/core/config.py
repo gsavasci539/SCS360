@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     SCHOOL_PAYMENT_ENCRYPTION_KEY: str = ""
     # Dedicated Fernet key for organization TCKN/VKN values stored at rest.
     ORGANIZATION_TAX_NUMBER_ENCRYPTION_KEY: str = ""
+    # Separate key for encrypted authenticator seeds. If unset, TOTP enrollment is unavailable.
+    AUTHENTICATOR_ENCRYPTION_KEY: str = ""
     SCHOOL_PAYMENT_CALLBACK_URL: str = ""
     SCHOOL_PAYMENT_PORTAL_URL: str = ""
     # Platform subscriptions must not charge through a school's tuition account.
@@ -143,6 +145,20 @@ class Settings(BaseSettings):
             raise ValueError("CHATBOT_LLM_TIMEOUT_SECONDS must be between 0 and 30")
         if self.CHATBOT_LLM_PROVIDER == "openai" and not self.OPENAI_API_KEY:
             raise ValueError("OPENAI_API_KEY is required for the OpenAI provider")
+        if self.AUTHENTICATOR_ENCRYPTION_KEY:
+            try:
+                from cryptography.fernet import Fernet
+
+                Fernet(self.AUTHENTICATOR_ENCRYPTION_KEY.encode("ascii"))
+            except (UnicodeEncodeError, ValueError):
+                raise ValueError("AUTHENTICATOR_ENCRYPTION_KEY must be a valid dedicated Fernet key") from None
+            if self.AUTHENTICATOR_ENCRYPTION_KEY in {
+                self.JWT_SECRET_KEY,
+                self.ORGANIZATION_TAX_NUMBER_ENCRYPTION_KEY,
+                self.SCHOOL_PAYMENT_ENCRYPTION_KEY,
+                self.SAAS_CHECKOUT_ENCRYPTION_KEY,
+            }:
+                raise ValueError("Authenticator encryption key must not be reused")
         if self.JWT_ALGORITHM not in {"HS256", "HS384", "HS512"}:
             raise ValueError("JWT_ALGORITHM must be an HMAC SHA-2 algorithm")
         if environment in {"production", "staging"}:

@@ -910,3 +910,14 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 | Responsive HTML + text alternative / escaping | 5 test geçti; dış resim ve takipçi yok |
 | SMTP endpoint testi | Güzel Hosting `mt-odin-win.guzelhosting.com:465` tek iletiyi kabul etti |
 | Gmail gelen kutusu/Spam ve gerçek uygulama OTP entegrasyonu | Teslim kanıtı yok; uygulama OTP'si gönderilmedi |
+
+### 8 Aralık 2026 — E-posta veya Authenticator ile giriş (WIP)
+
+| Alan | Kontrol | Sonuç / sınır |
+|---|---|---|
+| Web oturumu | İkinci faktör öncesi/sonrası | MFA öncesi cookie verilmedi; gerçek SMTP teslimi yok |
+| Android Kotlin oturumu | İkinci faktör öncesi/sonrası | MFA öncesi bearer/session yok; hedefli sözleşme testi geçti, fiziksel cihaz yok |
+| E-posta OTP/TOTP | Süre, tek kullanımlık, deneme/replay sınırı ve sır şifreleme | Backend 4 geçti; 4 PostgreSQL varyantı atlandı; TOTP anahtarı ayrı `AUTHENTICATOR_ENCRYPTION_KEY` ister |
+| Web UI | E-posta veya Authenticator seçimi ve hesap güvenliğinden kurulum | Vitest 2 geçti; gerçek posta kutusu/sağlayıcı kabulü değil |
+| DB | Migration `043` | Yeni geçici SQLite DB'de doğrulandı; production PostgreSQL'e uygulanmadı |
+| Dış/cihaz kabulü | SMTP, PostgreSQL, Android fiziksel cihaz, Oracle/canlı | Açık; kurulu APK ve canlıya dokunulmadı |

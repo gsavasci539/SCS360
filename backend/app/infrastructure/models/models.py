@@ -383,6 +383,33 @@ class PasswordResetToken(Base):
     token_hash: Mapped[str] = mapped_column(String(255))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UserMfaSetting(Base, TimestampMixin):
+    __tablename__ = "user_mfa_settings"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(CustomUUID, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    email_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    authenticator_secret_encrypted: Mapped[str | None] = mapped_column(Text)
+    pending_authenticator_secret_encrypted: Mapped[str | None] = mapped_column(Text)
+    pending_authenticator_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_authenticator_step: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class UserMfaChallenge(Base):
+    __tablename__ = "user_mfa_challenges"
+    __table_args__ = (Index("ix_user_mfa_challenges_user_purpose_expiry", "user_id", "purpose", "expires_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(CustomUUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(CustomUUID, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    purpose: Mapped[str] = mapped_column(String(24), nullable=False)
+    code_digest: Mapped[str | None] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    email_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    remember: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

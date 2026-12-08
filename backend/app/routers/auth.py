@@ -6,12 +6,19 @@ from app.application.schemas.auth import (
     ChangePasswordRequest,
     ForgotPasswordRequest,
     LoginRequest,
+    MfaAuthenticatorConfirmRequest,
+    MfaDisableRequest,
+    MfaEmailConfirmRequest,
+    MfaLoginEmailRequest,
+    MfaLoginVerifyRequest,
+    MfaSetupRequest,
     ProfileUpdate,
     RefreshRequest,
     ResetPasswordRequest,
     WebLoginRequest,
 )
 from app.application.services.auth_service import AuthService
+from app.application.services.mfa_service import MfaService
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.core.exceptions import UnauthorizedException
@@ -41,7 +48,9 @@ async def web_login(
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     require_allowed_origin(request)
-    data = await AuthService(db).login(body.email, body.password, get_client_ip(request), request.headers.get("user-agent"))
+    data = await AuthService(db).login(body.email, body.password, get_client_ip(request), request.headers.get("user-agent"), body.remember)
+    if data.get("mfa_required"):
+        return success_response(data, "İkinci doğrulama gerekli")
     csrf_token = new_csrf_token()
     set_session_cookies(response, data["access_token"], data["refresh_token"], csrf_token, body.remember)
     return success_response({"user": data["user"], "csrf_token": csrf_token}, "Giriş başarılı")
@@ -55,6 +64,88 @@ async def web_csrf(request: Request, response: Response):
         httponly=False, samesite="lax", path="/api",
     )
     return success_response({"csrf_token": csrf_token})
+
+
+@router.post("/web/mfa/login/email")
+@limiter.limit("5/minute")
+async def web_mfa_email(request: Request, body: MfaLoginEmailRequest, db: AsyncSession = Depends(get_db, scope="function")):
+    require_allowed_origin(request)
+    require_csrf(request)
+    data = await MfaService(db).send_login_email(body.challenge_token)
+    return success_response(data, "E-posta kodu gönderim isteği işlendi")
+
+
+@router.post("/web/mfa/login/verify")
+@limiter.limit("10/minute")
+async def web_mfa_verify(
+    request: Request, response: Response, body: MfaLoginVerifyRequest,
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    require_allowed_origin(request)
+    require_csrf(request)
+    data = await MfaService(db).verify_login(
+        body.challenge_token, body.method, body.code, get_client_ip(request), request.headers.get("user-agent")
+    )
+    csrf_token = new_csrf_token()
+    set_session_cookies(response, data["access_token"], data["refresh_token"], csrf_token, data.pop("remember", False))
+    return success_response({"user": data["user"], "csrf_token": csrf_token}, "Giriş başarılı")
+
+
+@router.post("/mfa/login/email")
+@limiter.limit("5/minute")
+async def native_mfa_email(request: Request, body: MfaLoginEmailRequest, db: AsyncSession = Depends(get_db, scope="function")):
+    return success_response(await MfaService(db).send_login_email(body.challenge_token), "E-posta kodu gönderim isteği işlendi")
+
+
+@router.post("/mfa/login/verify")
+@limiter.limit("10/minute")
+async def native_mfa_verify(request: Request, body: MfaLoginVerifyRequest, db: AsyncSession = Depends(get_db, scope="function")):
+    data = await MfaService(db).verify_login(
+        body.challenge_token, body.method, body.code, get_client_ip(request), request.headers.get("user-agent")
+    )
+    data.pop("remember", None)
+    return success_response(data, "Giriş başarılı")
+
+
+@router.get("/mfa")
+async def mfa_status(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db, scope="function")):
+    return success_response(await MfaService(db).status(user.id))
+
+
+@router.post("/mfa/email/setup")
+@limiter.limit("5/hour")
+async def mfa_email_setup(request: Request, body: MfaSetupRequest, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db, scope="function")):
+    return success_response(await MfaService(db).begin_email_setup(user.id, body.current_password), "E-posta doğrulama kodu gönderildi")
+
+
+@router.post("/mfa/email/confirm")
+@limiter.limit("10/hour")
+async def mfa_email_confirm(request: Request, body: MfaEmailConfirmRequest, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db, scope="function")):
+    return success_response(await MfaService(db).confirm_email_setup(user.id, body.code), "E-posta doğrulaması etkinleştirildi")
+
+
+@router.post("/mfa/authenticator/setup")
+@limiter.limit("5/hour")
+async def mfa_authenticator_setup(request: Request, body: MfaSetupRequest, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db, scope="function")):
+    return success_response(await MfaService(db).begin_authenticator_setup(user.id, body.current_password), "Authenticator kurulumu başlatıldı")
+
+
+@router.post("/mfa/authenticator/confirm")
+@limiter.limit("10/hour")
+async def mfa_authenticator_confirm(request: Request, body: MfaAuthenticatorConfirmRequest, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db, scope="function")):
+    return success_response(await MfaService(db).confirm_authenticator_setup(user.id, body.code), "Authenticator etkinleştirildi")
+
+
+@router.post("/mfa/email/disable/send")
+@limiter.limit("5/hour")
+async def mfa_email_disable_send(request: Request, body: MfaSetupRequest, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db, scope="function")):
+    return success_response(await MfaService(db).send_email_disable_code(user.id, body.current_password), "E-posta doğrulama kodu gönderildi")
+
+
+@router.post("/mfa/disable")
+@limiter.limit("5/hour")
+async def mfa_disable(request: Request, body: MfaDisableRequest, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db, scope="function")):
+    return success_response(await MfaService(db).disable(user.id, body.current_password, body.method, body.code), "Seçilen doğrulama yöntemi kapatıldı")
 
 
 @router.post("/web/refresh")

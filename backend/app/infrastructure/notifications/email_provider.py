@@ -11,7 +11,8 @@ settings = get_settings()
 
 
 def build_email_message(sender_name: str, sender_address: str, recipient: str,
-                        subject: str | None, body: str) -> EmailMessage:
+                        subject: str | None, body: str, footer: str =
+                        "Bu ileti SCS360 e-posta tasarım/gönderim testidir. Yanıtlamanız gerekmez.") -> EmailMessage:
     """Build a responsive branded email while treating all supplied content as text."""
     message = EmailMessage()
     message["From"] = f"{sender_name} <{sender_address}>"
@@ -20,6 +21,7 @@ def build_email_message(sender_name: str, sender_address: str, recipient: str,
     message.set_content(body)
 
     safe_subject = escape(subject or "SCS360 Bildirimi")
+    safe_footer = escape(footer)
     safe_body = escape(body).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
     html_body = f"""<!doctype html>
 <html lang="tr">
@@ -37,7 +39,7 @@ def build_email_message(sender_name: str, sender_address: str, recipient: str,
         <div style="font-size:15px;line-height:1.75;color:#334e68;">{safe_body}</div>
       </td></tr>
       <tr><td style="padding:18px 28px;border-top:1px solid #e2e8f0;color:#627d98;font-size:12px;line-height:1.6;">
-        Bu ileti SCS360 e-posta tasarım/gönderim testidir. Yanıtlamanız gerekmez.
+        {safe_footer}
       </td></tr>
     </table>
   </body>
@@ -47,35 +49,46 @@ def build_email_message(sender_name: str, sender_address: str, recipient: str,
 
 
 class SmtpEmailProvider(NotificationProvider):
-    async def send(self, recipient: str, subject: str | None, body: str) -> ProviderResult:
+    def _deliver(self, msg: EmailMessage) -> None:
+        context = ssl.create_default_context()
+        if settings.SMTP_PORT == 465:
+            server_context = smtplib.SMTP_SSL(
+                settings.SMTP_HOST, settings.SMTP_PORT,
+                timeout=settings.NOTIFICATION_TIMEOUT_SECONDS, context=context
+            )
+        else:
+            server_context = smtplib.SMTP(
+                settings.SMTP_HOST, settings.SMTP_PORT,
+                timeout=settings.NOTIFICATION_TIMEOUT_SECONDS
+            )
+        with server_context as server:
+            if settings.SMTP_PORT != 465:
+                server.starttls(context=context)
+            if settings.SMTP_USER:
+                if not settings.SMTP_PASSWORD:
+                    raise ValueError("SMTP password is required when authentication is enabled")
+                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            server.send_message(msg)
+
+    async def _send_message(self, msg: EmailMessage) -> ProviderResult:
         try:
             if not settings.NOTIFICATION_DELIVERY_ENABLED:
                 return ProviderResult(success=False, message="Bildirim gönderimi yapılandırmada kapalı")
             if not settings.SMTP_HOST or settings.SMTP_HOST == "smtp.example.com" or not settings.SMTP_FROM_EMAIL:
                 return ProviderResult(success=False, message="SMTP sunucusu yapılandırılmamış")
-            msg = build_email_message(settings.SMTP_FROM_NAME, settings.SMTP_FROM_EMAIL,
-                                      recipient, subject, body)
-            def deliver():
-                context = ssl.create_default_context()
-                if settings.SMTP_PORT == 465:
-                    server_context = smtplib.SMTP_SSL(
-                        settings.SMTP_HOST, settings.SMTP_PORT,
-                        timeout=settings.NOTIFICATION_TIMEOUT_SECONDS, context=context
-                    )
-                else:
-                    server_context = smtplib.SMTP(
-                        settings.SMTP_HOST, settings.SMTP_PORT,
-                        timeout=settings.NOTIFICATION_TIMEOUT_SECONDS
-                    )
-                with server_context as server:
-                    if settings.SMTP_PORT != 465:
-                        server.starttls(context=context)
-                    if settings.SMTP_USER:
-                        if not settings.SMTP_PASSWORD:
-                            raise ValueError("SMTP password is required when authentication is enabled")
-                        server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-                    server.send_message(msg)
-            await asyncio.to_thread(deliver)
+            await asyncio.to_thread(self._deliver, msg)
             return ProviderResult(success=True, message="Email sent")
         except Exception:
             return ProviderResult(success=False, message="E-posta sağlayıcısı gönderimi tamamlayamadı")
+
+    async def send(self, recipient: str, subject: str | None, body: str) -> ProviderResult:
+        msg = build_email_message(settings.SMTP_FROM_NAME, settings.SMTP_FROM_EMAIL,
+                                  recipient, subject, body)
+        return await self._send_message(msg)
+
+    async def send_security_code(self, recipient: str, subject: str, body: str) -> ProviderResult:
+        msg = build_email_message(
+            settings.SMTP_FROM_NAME, settings.SMTP_FROM_EMAIL, recipient, subject, body,
+            "Bu otomatik tek kullanımlık güvenlik kodunu kimseyle paylaşmayın. Siz istemediyseniz SCS360 hesabınızın şifresini değiştirin.",
+        )
+        return await self._send_message(msg)
