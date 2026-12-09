@@ -12,6 +12,7 @@ from app.application.schemas.auth import (
     MfaLoginEmailRequest,
     MfaLoginVerifyRequest,
     MfaSetupRequest,
+    OwnerEmailVerificationRequest,
     ProfileUpdate,
     RefreshRequest,
     ResetPasswordRequest,
@@ -49,7 +50,7 @@ async def web_login(
 ):
     require_allowed_origin(request)
     data = await AuthService(db).login(body.email, body.password, get_client_ip(request), request.headers.get("user-agent"), body.remember)
-    if data.get("mfa_required"):
+    if data.get("mfa_required") or data.get("email_verification_required"):
         return success_response(data, "İkinci doğrulama gerekli")
     csrf_token = new_csrf_token()
     set_session_cookies(response, data["access_token"], data["refresh_token"], csrf_token, body.remember)
@@ -91,6 +92,30 @@ async def web_mfa_verify(
     return success_response({"user": data["user"], "csrf_token": csrf_token}, "Giriş başarılı")
 
 
+@router.post("/web/email-verification/resend")
+@limiter.limit("3/minute")
+async def web_owner_email_resend(request: Request, body: MfaLoginEmailRequest, db: AsyncSession = Depends(get_db, scope="function")):
+    require_allowed_origin(request)
+    require_csrf(request)
+    return success_response(await MfaService(db).resend_owner_email_verification(body.challenge_token), "E-posta doğrulama kodu gönderildi")
+
+
+@router.post("/web/email-verification/verify")
+@limiter.limit("10/minute")
+async def web_owner_email_verify(
+    request: Request, response: Response, body: OwnerEmailVerificationRequest,
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    require_allowed_origin(request)
+    require_csrf(request)
+    data = await MfaService(db).verify_owner_email(
+        body.challenge_token, body.code, get_client_ip(request), request.headers.get("user-agent")
+    )
+    csrf_token = new_csrf_token()
+    set_session_cookies(response, data["access_token"], data["refresh_token"], csrf_token, data.pop("remember", False))
+    return success_response({"user": data["user"], "csrf_token": csrf_token}, "E-posta doğrulandı, giriş başarılı")
+
+
 @router.post("/mfa/login/email")
 @limiter.limit("5/minute")
 async def native_mfa_email(request: Request, body: MfaLoginEmailRequest, db: AsyncSession = Depends(get_db, scope="function")):
@@ -105,6 +130,22 @@ async def native_mfa_verify(request: Request, body: MfaLoginVerifyRequest, db: A
     )
     data.pop("remember", None)
     return success_response(data, "Giriş başarılı")
+
+
+@router.post("/email-verification/resend")
+@limiter.limit("3/minute")
+async def native_owner_email_resend(request: Request, body: MfaLoginEmailRequest, db: AsyncSession = Depends(get_db, scope="function")):
+    return success_response(await MfaService(db).resend_owner_email_verification(body.challenge_token), "E-posta doğrulama kodu gönderildi")
+
+
+@router.post("/email-verification/verify")
+@limiter.limit("10/minute")
+async def native_owner_email_verify(request: Request, body: OwnerEmailVerificationRequest, db: AsyncSession = Depends(get_db, scope="function")):
+    data = await MfaService(db).verify_owner_email(
+        body.challenge_token, body.code, get_client_ip(request), request.headers.get("user-agent")
+    )
+    data.pop("remember", None)
+    return success_response(data, "E-posta doğrulandı, giriş başarılı")
 
 
 @router.get("/mfa")

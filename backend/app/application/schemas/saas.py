@@ -50,6 +50,12 @@ class TenantStatusWrite(BaseModel):
     is_active: bool
 
 
+class TenantDeleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    confirmation_name: str = Field(min_length=2, max_length=255)
+    confirm: Literal[True]
+
+
 class PublicSignup(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=2, max_length=255)

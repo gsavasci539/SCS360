@@ -16,6 +16,10 @@ class MfaLoginEmailRequest(BaseModel):
     challenge_token: str = Field(min_length=40, max_length=128)
 
 
+class OwnerEmailVerificationRequest(MfaLoginEmailRequest):
+    code: str = Field(min_length=6, max_length=6, pattern="^[0-9]{6}$")
+
+
 class MfaLoginVerifyRequest(MfaLoginEmailRequest):
     method: str = Field(pattern="^(email|authenticator)$")
     code: str = Field(min_length=6, max_length=8, pattern="^[0-9]{6,8}$")

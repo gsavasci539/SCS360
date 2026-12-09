@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import UnauthorizedException, ValidationException
 from app.core.security import hash_token, verify_password
-from app.infrastructure.models.models import User, UserMfaChallenge, UserMfaSetting
+from app.infrastructure.models.models import User, UserMfaChallenge, UserMfaSetting, UserStatus
 from app.infrastructure.notifications.email_provider import SmtpEmailProvider
 
 from .mfa_crypto import (
@@ -24,6 +24,7 @@ from .mfa_crypto import (
 
 
 CHALLENGE_TTL = timedelta(minutes=8)
+OWNER_EMAIL_LOGIN_TTL = timedelta(minutes=30)
 EMAIL_RESEND_DELAY = timedelta(seconds=45)
 MAX_ATTEMPTS = 5
 
@@ -88,15 +89,150 @@ class MfaService:
         challenge.code_digest = code_digest(str(challenge.id), purpose, code)
         challenge.email_sent_at = now
         await self.db.commit()
+        subject = {
+            "login": "SCS360 giriş doğrulama kodu",
+            "owner_email_code": "SCS360 kurum hesabı e-posta doğrulama kodu",
+        }.get(purpose, "SCS360 güvenlik ayarı doğrulama kodu")
+        instruction = "Kurum sahibi hesabınızı doğrulamak" if purpose == "owner_email_code" else "Girişinizi doğrulamak" if purpose == "login" else "Güvenlik ayarınızı doğrulamak"
         result = await SmtpEmailProvider().send_security_code(
             user.email,
-            "SCS360 giriş doğrulama kodu" if purpose == "login" else "SCS360 güvenlik ayarı doğrulama kodu",
-            f"Doğrulama kodunuz: {code}\n\nBu kod 8 dakika içinde kullanılabilir ve tek kullanımlıktır. Siz istemediyseniz bu iletiyi yok sayın.",
+            subject,
+            f"{instruction} için kodunuz: {code}\n\nBu kod 8 dakika içinde kullanılabilir ve tek kullanımlıktır. Siz istemediyseniz bu iletiyi yok sayın.",
         )
         if not result.success:
             challenge.consumed_at = datetime.now(UTC)
             await self.db.commit()
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="E-posta doğrulama kodu gönderilemedi")
+
+    async def send_owner_email_verification(self, user: User) -> None:
+        if user.email_verified:
+            return
+        challenge, _ = await self._new_challenge(user.id, "owner_email_code", CHALLENGE_TTL)
+        await self._send_code(user, challenge, "owner_email_code")
+
+    async def start_owner_email_verification(self, user: User, remember: bool = False) -> dict:
+        challenge, token = await self._new_challenge(
+            user.id, "owner_email_login", OWNER_EMAIL_LOGIN_TTL, remember=remember
+        )
+        await self.db.commit()
+        active_code = await self.db.scalar(
+            select(UserMfaChallenge)
+            .where(
+                UserMfaChallenge.user_id == user.id,
+                UserMfaChallenge.purpose == "owner_email_code",
+                UserMfaChallenge.consumed_at.is_(None),
+                UserMfaChallenge.expires_at > datetime.now(UTC),
+                UserMfaChallenge.attempts < MAX_ATTEMPTS,
+            )
+            .order_by(UserMfaChallenge.created_at.desc())
+        )
+        code_sent = active_code is not None
+        if not code_sent:
+            try:
+                await self.send_owner_email_verification(user)
+                code_sent = True
+            except HTTPException:
+                code_sent = False
+        return {
+            "email_verification_required": True,
+            "challenge_token": token,
+            "expires_in": int(OWNER_EMAIL_LOGIN_TTL.total_seconds()),
+            "code_sent": code_sent,
+        }
+
+    async def resend_owner_email_verification(self, token: str) -> dict:
+        challenge = await self._owner_email_login_challenge(token)
+        user = await self.db.get(User, challenge.user_id)
+        if not user or user.email_verified or user.status != UserStatus.ACTIVE:
+            raise UnauthorizedException("E-posta doğrulama oturumu geçersiz")
+        latest = await self.db.scalar(
+            select(UserMfaChallenge)
+            .where(UserMfaChallenge.user_id == user.id, UserMfaChallenge.purpose == "owner_email_code")
+            .order_by(UserMfaChallenge.created_at.desc())
+        )
+        now = datetime.now(UTC)
+        if latest and latest.email_sent_at:
+            sent_at = latest.email_sent_at.replace(tzinfo=latest.email_sent_at.tzinfo or UTC)
+            if sent_at + EMAIL_RESEND_DELAY > now:
+                raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Yeni kod istemeden önce biraz bekleyin")
+        await self.send_owner_email_verification(user)
+        return {"code_sent": True, "expires_in": int(CHALLENGE_TTL.total_seconds())}
+
+    async def verify_owner_email(self, token: str, code: str, ip: str | None, user_agent: str | None) -> dict:
+        login_challenge = await self._owner_email_login_challenge(token)
+        code_challenge = await self.db.scalar(
+            select(UserMfaChallenge)
+            .where(
+                UserMfaChallenge.user_id == login_challenge.user_id,
+                UserMfaChallenge.purpose == "owner_email_code",
+                UserMfaChallenge.consumed_at.is_(None),
+            )
+            .order_by(UserMfaChallenge.created_at.desc())
+        )
+        now = datetime.now(UTC)
+        if not code_challenge or self._expired(code_challenge.expires_at) or code_challenge.attempts >= MAX_ATTEMPTS:
+            raise UnauthorizedException("Kodun süresi doldu. Yeni kod isteyin")
+        expected = code_digest(str(code_challenge.id), "owner_email_code", code)
+        if not code_challenge.code_digest or not secrets.compare_digest(code_challenge.code_digest, expected):
+            await self.db.execute(
+                update(UserMfaChallenge)
+                .where(UserMfaChallenge.id == code_challenge.id, UserMfaChallenge.consumed_at.is_(None))
+                .values(attempts=UserMfaChallenge.attempts + 1)
+            )
+            await self.db.execute(
+                update(UserMfaChallenge)
+                .where(UserMfaChallenge.id == login_challenge.id, UserMfaChallenge.consumed_at.is_(None))
+                .values(attempts=UserMfaChallenge.attempts + 1)
+            )
+            await self.db.commit()
+            raise UnauthorizedException("Doğrulama kodu geçersiz")
+
+        claimed_login = await self.db.execute(
+            update(UserMfaChallenge)
+            .where(
+                UserMfaChallenge.id == login_challenge.id,
+                UserMfaChallenge.consumed_at.is_(None),
+                UserMfaChallenge.expires_at > now,
+                UserMfaChallenge.attempts < MAX_ATTEMPTS,
+            )
+            .values(consumed_at=now)
+        )
+        claimed_code = await self.db.execute(
+            update(UserMfaChallenge)
+            .where(
+                UserMfaChallenge.id == code_challenge.id,
+                UserMfaChallenge.consumed_at.is_(None),
+                UserMfaChallenge.expires_at > now,
+                UserMfaChallenge.attempts < MAX_ATTEMPTS,
+            )
+            .values(consumed_at=now)
+        )
+        if claimed_login.rowcount != 1 or claimed_code.rowcount != 1:
+            await self.db.commit()
+            raise UnauthorizedException("Kod geçersiz, süresi dolmuş veya daha önce kullanıldı")
+        user = await self.db.get(User, login_challenge.user_id)
+        if not user or user.email_verified or user.status != UserStatus.ACTIVE:
+            await self.db.commit()
+            raise UnauthorizedException("Hesap doğrulanamıyor")
+        user.email_verified = True
+        self.db.add(user)
+        from app.application.services.auth_service import AuthService
+
+        data = await AuthService(self.db).issue_session(user, ip, user_agent)
+        data["remember"] = login_challenge.remember
+        return data
+
+    async def _owner_email_login_challenge(self, token: str) -> UserMfaChallenge:
+        challenge = await self.db.scalar(
+            select(UserMfaChallenge).where(
+                UserMfaChallenge.token_hash == hash_token(token),
+                UserMfaChallenge.purpose == "owner_email_login",
+                UserMfaChallenge.consumed_at.is_(None),
+            )
+        )
+        if not challenge or self._expired(challenge.expires_at) or challenge.attempts >= MAX_ATTEMPTS:
+            raise UnauthorizedException("E-posta doğrulama oturumu geçersiz veya süresi dolmuş. Girişe dönüp tekrar deneyin")
+        return challenge
 
     async def send_login_email(self, token: str) -> dict:
         challenge = await self.db.scalar(

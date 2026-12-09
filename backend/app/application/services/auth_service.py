@@ -139,6 +139,8 @@ class AuthService:
             raise UnauthorizedException("E-posta veya şifre hatalı")
         from app.application.services.mfa_service import MfaService
 
+        if not saved.email_verified:
+            return await MfaService(self.db).start_owner_email_verification(saved, remember=remember)
         challenge = await MfaService(self.db).start_login(user, remember=remember)
         if challenge:
             return challenge
@@ -153,6 +155,8 @@ class AuthService:
         user = result.scalar_one_or_none()
         if not user or user.status != UserStatus.ACTIVE:
             raise UnauthorizedException("Hesap aktif değil")
+        if not user.email_verified:
+            raise UnauthorizedException("Girişten önce e-posta adresinizi doğrulayın")
         self.db.add(LoginAttempt(email=user.email, ip_address=ip, user_agent=user_agent, success=True))
         permissions = set()
         roles = []

@@ -1,5 +1,11 @@
 # Web ve Android eşitleme / responsive kabulü
 
+## 9 Aralık 2026 — owner e-posta doğrulama ve süperadmin kurum silme (WIP)
+
+- Yeni kurum sahibinin e-postası ilk girişten önce doğrulanacak; süresi geçen kod için doğrulama ekranından yeniden istek yapılabilecek. Backend JSON API, web oturum cookie+CSRF ve native token yanıtları ayrıdır; her istemci OTP challenge'ını oturum saymaz. Kod 8 dakika geçerli, tek kullanımlık, beş hatalı deneme sınırına ve rate limit/cooldown'a tabidir.
+- Süperadmin listesinde kurum silme, kurum adı yazılarak çift onaylanır. Backend transaction'ı erişimi kapatır, kullanıcıları pasifleştirir ve refresh token ailelerini iptal eder; okul ve mali verileri hard-delete yapmaz. UI bu saklama sınırını açıkça belirtir.
+- **WIP — kabul değil:** testler, web/mobile derlemeleri ve gerçek cihaz/provider kontrolleri bu değişiklik için çalıştırılmadı. Oracle veya kurulu APK değiştirilmedi. Sonraki somut kabul: izole DB/API üzerinde yanlış/expired/replay OTP, rate limit, deleted tenant token red, migration ve web/Kotlin/Expo UI akışları.
+
 <!-- native-library-20261113:start -->
 **13 Kasım: native kütüphane çekirdek katalog/kitap oluşturma/gerçek öğrenciyle ödünç-iade checkpoint'i doğrulandı. Kütüphane ve diğer modüllerin tüm paritesi henüz bitmedi.**
 

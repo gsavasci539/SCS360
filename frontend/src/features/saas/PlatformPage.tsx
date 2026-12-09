@@ -31,6 +31,7 @@ export function PlatformPage() {
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [busy, setBusy] = useState(false), [revision, setRevision] = useState(0);
   const [search, setSearch] = useState(""), [page, setPage] = useState(1), [invoicePage, setInvoicePage] = useState(1);
   const [editingPlan, setEditingPlan] = useState<DataRecord | null>(null), [selected, setSelected] = useState<Tenant | null>(null), [receipt, setReceipt] = useState<DataRecord | null>(null);
+  const [deleteCandidate, setDeleteCandidate] = useState<Tenant | null>(null), [deleteName, setDeleteName] = useState("");
   const [review, setReview] = useState<DataRecord | null>(null);
   const [requestId, setRequestId] = useState(() => newRequestId()), [clock] = useState(() => inputTime(new Date().toISOString()));
   const { showToast } = useToast(); const refresh = () => setRevision((value) => value + 1);
@@ -106,7 +107,10 @@ export function PlatformPage() {
       if (saved.name !== body.name || saved.owner_user_id !== written.owner_user_id || saved.package?.id !== body.plan_id ||
         !sameInstant(saved.period_end, written.period_end) ||
         (body.period_start && !sameInstant(saved.period_start, body.period_start))) throw new Error("Kurum ve üyelik kaydı doğrulanamadı.");
-      form.reset(); setRequestId(newRequestId()); setPage(1); refresh(); showToast("Kurum ve sahibi hesabı oluşturuldu", written.owner_email);
+      form.reset(); setRequestId(newRequestId()); setPage(1); refresh();
+      showToast("Kurum ve sahibi hesabı oluşturuldu", written.owner_email_verification_sent === true
+        ? "Doğrulama kodu posta sunucusuna iletildi; gelen kutusuna teslim edildiğini garanti etmez."
+        : "Doğrulama kodu gönderilemedi. Kurum sahibi giriş ekranından yeniden isteyebilir.");
     }
     catch (reason) { showToast("Kurum oluşturulamadı", apiMessage(reason), "error"); } finally { setBusy(false); }
   }
@@ -142,6 +146,30 @@ export function PlatformPage() {
       refresh(); showToast(is_active ? "Kurum hesabı açıldı" : "Kurum hesabı kapatıldı");
     }
     catch (reason) { showToast("Hesap durumu değiştirilemedi", apiMessage(reason), "error"); } finally { setBusy(false); }
+  }
+  async function deleteTenant(row: Tenant) {
+    if (busy || deleteName.trim() !== row.name) return;
+    setBusy(true); let accepted = false;
+    try {
+      const response = await api.delete(`/platform/tenants/${row.id}`, { data: { confirmation_name: deleteName.trim(), confirm: true } });
+      accepted = true;
+      const written = response.data.data;
+      if (response.data.success !== true || written?.organization_id !== row.id || written.status !== "DELETED" || written.school_records_retained !== true) {
+        throw new Error("Kurum kapatma yanıtı doğrulanamadı.");
+      }
+      const check = await api.get("/platform/tenants", { params: { record_id: row.id, limit: 1 } });
+      if (check.data.success !== true || !Array.isArray(check.data.data) || check.data.data.length !== 0) {
+        throw new Error("Kurumun listeden kaldırıldığı doğrulanamadı.");
+      }
+      if (selected?.id === row.id) setSelected(null);
+      setDeleteCandidate(null); setDeleteName(""); refresh();
+      showToast("Kurum erişimi kapatıldı", "Kurum kayıtları yasal saklama ve imha süreçleri için bu işlemle silinmedi.");
+    } catch (reason) {
+      if (accepted) {
+        setDeleteCandidate(null); setDeleteName(""); refresh();
+        showToast("Kapatma yanıtı alındı", "Liste doğrulanamadı. Yenileyin; işlemi yeniden göndermeyin.", "error");
+      } else showToast("Kurum kapatılamadı", apiMessage(reason), "error");
+    } finally { setBusy(false); }
   }
   async function openWorkspace(row: Tenant) {
     if (busy) return; setBusy(true);
@@ -200,7 +228,12 @@ export function PlatformPage() {
     </div>
     <section className="card card-pad" style={{ marginTop: 18 }} aria-label="Paketler"><h2>Paketler</h2>{!plans.length ? <p>Henüz paket tanımlanmamış.</p> : <div style={{ overflowX: "auto" }}><table className="data-table"><thead><tr><th>Paket</th><th>Sınırlar</th><th>Fiyat</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>{plans.map((plan) => <tr key={plan.id}><td>{text(plan.name)}<br />{text(plan.code)}</td><td>{text(plan.branch_limit)} şube · {text(plan.student_limit)} öğrenci · {text(plan.user_limit)} kullanıcı</td><td>{packagePrice(plan.price, plan.currency)} / {text(plan.period_months)} ay</td><td>{plan.is_active ? "Satışa açık" : "Satışa kapalı"}</td><td><button className="btn btn-secondary" disabled={busy} onClick={() => setEditingPlan(plan)}>Paketi düzenle</button></td></tr>)}</tbody></table></div>}</section>
     <section className="card card-pad" style={{ marginTop: 18 }} aria-label="Kurum üyelikleri"><h2>Kurumlar</h2><label>Kurum ara<input className="filter-select" value={search} disabled={busy} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></label>
-      {!tenants.length ? <p>Bu kapsamda kurum yok.</p> : <div style={{ overflowX: "auto" }}><table className="data-table"><thead><tr><th>Kurum</th><th>Üyelik</th><th>Paket / kullanım</th><th>İşlem</th></tr></thead><tbody>{tenants.slice(0, 20).map((row) => <tr key={row.id}><td>{row.name}</td><td><Badge value={row.access.status} /><p>Bitiş: {stamp(row.access.period_end)}</p><p>Ek süre: {stamp(row.access.grace_end)}</p></td><td>{text(row.package?.name) || "Paket tanımlanmamış"}<p>Şube: {row.usage.branch_limit} / {text(row.package?.branch_limit) || "—"} · Öğrenci: {row.usage.student_limit} / {text(row.package?.student_limit) || "—"} · Kullanıcı: {row.usage.user_limit} / {text(row.package?.user_limit) || "—"}</p></td><td><button className="btn btn-primary" disabled={busy} onClick={() => openWorkspace(row)}>Kurum çalışma alanını aç</button><button className="btn btn-secondary" disabled={busy} onClick={() => setSelected(row)}>Üyeliği yönet</button><button className="btn btn-secondary" disabled={busy} onClick={() => toggle(row)}>{row.is_active ? "Kurum hesabını kapat" : "Kurum hesabını aç"}</button></td></tr>)}</tbody></table></div>}{pager("Kurum sayfaları", page, tenants.length, setPage)}</section>
+      {!tenants.length ? <p>Bu kapsamda kurum yok.</p> : <div style={{ overflowX: "auto" }}><table className="data-table"><thead><tr><th>Kurum</th><th>Üyelik</th><th>Paket / kullanım</th><th>İşlem</th></tr></thead><tbody>{tenants.slice(0, 20).map((row) => <tr key={row.id}><td>{row.name}</td><td><Badge value={row.access.status} /><p>Bitiş: {stamp(row.access.period_end)}</p><p>Ek süre: {stamp(row.access.grace_end)}</p></td><td>{text(row.package?.name) || "Paket tanımlanmamış"}<p>Şube: {row.usage.branch_limit} / {text(row.package?.branch_limit) || "—"} · Öğrenci: {row.usage.student_limit} / {text(row.package?.student_limit) || "—"} · Kullanıcı: {row.usage.user_limit} / {text(row.package?.user_limit) || "—"}</p></td><td><button className="btn btn-primary" disabled={busy} onClick={() => openWorkspace(row)}>Kurum çalışma alanını aç</button><button className="btn btn-secondary" disabled={busy} onClick={() => setSelected(row)}>Üyeliği yönet</button><button className="btn btn-secondary" disabled={busy} onClick={() => toggle(row)}>{row.is_active ? "Kurum hesabını kapat" : "Kurum hesabını aç"}</button><button className="btn btn-danger" disabled={busy} onClick={() => { setDeleteCandidate(row); setDeleteName(""); }}>Kurumu sil</button></td></tr>)}</tbody></table></div>}{pager("Kurum sayfaları", page, tenants.length, setPage)}</section>
+    {deleteCandidate && <section className="card card-pad" style={{ marginTop: 18 }} aria-label="Kurum silme onayı"><h2>{deleteCandidate.name} kurumunu sil</h2>
+      <p>Bu işlem kurumun erişimini kapatır, kullanıcı hesaplarını pasifleştirir ve etkin oturumlarını iptal eder. Öğrenci, mali ve denetim kayıtları bu işlemle veritabanından silinmez; saklama ve imha kuralları ayrıca uygulanmalıdır. Ödeme veya iade işlemi yapılmaz.</p>
+      <label>Onaylamak için kurum adını aynen yazın<input className="filter-select" autoComplete="off" value={deleteName} disabled={busy} onChange={(event) => setDeleteName(event.target.value)} /></label>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 12 }}><button className="btn btn-secondary" disabled={busy} onClick={() => { setDeleteCandidate(null); setDeleteName(""); }}>Vazgeç</button><button className="btn btn-danger" disabled={busy || deleteName.trim() !== deleteCandidate.name} onClick={() => void deleteTenant(deleteCandidate)}>Kurumu sil ve erişimi kapat</button></div>
+    </section>}
     {selected && <section className="card card-pad" style={{ marginTop: 18 }}><h2>{selected.name} üyeliği</h2><form aria-label="Kurum üyeliğini düzenle" key={`${selected.id}-${selected.access.period_end}-${text(selected.package?.id)}`} onSubmit={membership}><fieldset disabled={busy} style={group}>
       <label>Üyelik paketi<select className="filter-select" name="plan_id" defaultValue={text(selected.package?.id)} required><option value="">Paket seçin</option>{plans.map((plan) => <option key={plan.id} value={plan.id}>{text(plan.name)} · {packagePrice(plan.price, plan.currency)}</option>)}</select></label>
       <label>Üyelik başlangıcı<input className="filter-select" type="datetime-local" name="period_start" defaultValue={inputTime(selected.period_start) || clock} required /></label><label>Üyelik bitişi<input className="filter-select" type="datetime-local" name="period_end" defaultValue={inputTime(selected.period_end ?? selected.access.period_end)} required /></label>

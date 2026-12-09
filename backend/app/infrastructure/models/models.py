@@ -307,6 +307,7 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     id: Mapped[uuid.UUID] = mapped_column(CustomUUID, primary_key=True, default=uuid.uuid4)
     organization_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("organizations.id"))
     email: Mapped[str] = mapped_column(String(255), unique=True)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sql_text("true"), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255))
     first_name: Mapped[str] = mapped_column(String(100))
     last_name: Mapped[str] = mapped_column(String(100))

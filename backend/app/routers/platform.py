@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.schemas.saas import MembershipWrite, PlanWrite, TenantProvision, TenantStatusWrite, SubscriptionInvoiceCreate, VerifiedReceipt
+from app.application.schemas.saas import MembershipWrite, PlanWrite, TenantDeleteRequest, TenantProvision, TenantStatusWrite, SubscriptionInvoiceCreate, VerifiedReceipt
 from app.application.services import platform_service as service
 from app.application.services import subscription_billing_service as billing
 from app.application.services import subscription_checkout_service as checkouts
@@ -112,6 +112,14 @@ async def tenant_status(org_id: UUID, body: TenantStatusWrite, actor: User = Dep
     org = await service.set_account_status(db, actor, org_id, body.is_active)
     await service.commit(db)
     return success_response({"id": str(org.id), "is_active": org.is_active})
+
+
+@router.delete("/api/platform/tenants/{org_id}")
+async def delete_tenant(org_id: UUID, body: TenantDeleteRequest, actor: User = Depends(require_super_admin),
+    db: AsyncSession = Depends(get_db, scope="function")):
+    result = await service.delete_tenant(db, actor, org_id, body.confirmation_name)
+    await service.commit(db)
+    return success_response(result)
 
 
 @router.get("/api/subscription/access")

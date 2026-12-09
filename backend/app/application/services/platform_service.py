@@ -5,7 +5,7 @@ import hmac
 import json
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.application.services.subscription_access import evaluate, utc
@@ -14,7 +14,7 @@ from app.core.exceptions import AppException, ConflictException, NotFoundExcepti
 from app.core.role_catalog import default_permissions, institution_roles
 from app.core.security import hash_password
 from app.domain.entities.saas import OrganizationSubscription, SubscriptionPlan
-from app.infrastructure.models.models import AuditAction, AuditLog, Branch, Organization, Permission, Role, Student, User
+from app.infrastructure.models.models import AuditAction, AuditLog, Branch, Organization, Permission, RefreshToken, Role, Student, User, UserStatus
 
 
 def plan_data(plan):
@@ -59,9 +59,35 @@ async def set_account_status(db, actor, identifier, enabled):
     return org
 
 
-def audit(db, actor, org, event, values, identifier=None):
+async def delete_tenant(db, actor, identifier, confirmation_name):
+    org = await lock_organization(db, identifier)
+    if confirmation_name != org.name:
+        raise AppException("Kurum adını doğrulama alanına aynen yazın", status_code=422)
+    now = datetime.now(UTC)
+    org.deleted_at = now
+    org.is_active = False
+    org.updated_by = actor.id
+    member = (await db.execute(select(OrganizationSubscription).where(
+        OrganizationSubscription.organization_id == org.id).execution_options(populate_existing=True))).scalar_one_or_none()
+    if member:
+        member.admin_status = "SUSPENDED"
+    await db.execute(update(User).where(
+        User.organization_id == org.id, User.deleted_at.is_(None), User.is_super_admin.is_(False)
+    ).values(status=UserStatus.PASSIVE, updated_at=now, updated_by=actor.id))
+    await db.execute(update(RefreshToken).where(
+        RefreshToken.user_id.in_(select(User.id).where(User.organization_id == org.id)),
+        RefreshToken.revoked_at.is_(None),
+    ).values(revoked_at=now))
+    audit(db, actor, org, "TENANT_DELETED", {"access_revoked": True, "school_records_retained": True},
+        action=AuditAction.DELETE, entity_type="organization")
+    await db.flush()
+    return {"organization_id": str(org.id), "status": "DELETED", "deleted_at": now.isoformat(),
+        "school_records_retained": True}
+
+
+def audit(db, actor, org, event, values, identifier=None, *, action=AuditAction.UPDATE, entity_type="platform_subscription"):
     db.add(AuditLog(id=identifier or uuid4(), organization_id=org.id if org else None, user_id=actor.id,
-        action=AuditAction.UPDATE, entity_type="platform_subscription", entity_id=org.id if org else None,
+        action=action, entity_type=entity_type, entity_id=org.id if org else None,
         new_values={"event": event, **values}))
 
 
@@ -134,7 +160,7 @@ async def _provision(db, actor, body):
     roles = institution_roles(org.id, permissions)
     role = next(row for row in roles if row.slug == "owner")
     db.add_all(roles)
-    owner = User(id=uuid4(), organization_id=org.id, email=str(body.owner_email).lower(), password_hash=hash_password(body.owner_password),
+    owner = User(id=uuid4(), organization_id=org.id, email=str(body.owner_email).lower(), email_verified=False, password_hash=hash_password(body.owner_password),
         first_name=body.owner_first_name, last_name=body.owner_last_name, roles=[role], created_by=actor_id, updated_by=actor_id)
     membership = OrganizationSubscription(organization_id=org.id, owner_user_id=owner.id, plan_id=plan.id, admin_status="ACTIVE",
         package_snapshot=plan_data(plan), period_start=start if actor is not None else None, period_end=end if actor is not None else None)
@@ -146,6 +172,23 @@ async def _provision(db, actor, body):
     result = {"organization_id": str(org.id), "owner_user_id": str(owner.id), "owner_email": owner.email, "period_end": end.isoformat() if actor is not None else None}
     audit(db, actor or owner, org, event, {"digest": digest, "response": result}, body.request_id)
     await commit(db)
+    try:
+        from app.application.services.mfa_service import MfaService
+
+        await MfaService(db).send_owner_email_verification(owner)
+        result["owner_email_verification_sent"] = True
+    except Exception:
+        # The account is already committed; provider failure must not orphan it.
+        # Its owner can request a fresh code after password verification.
+        result["owner_email_verification_sent"] = False
+    prior = await db.get(AuditLog, body.request_id)
+    if prior:
+        stored = dict(prior.new_values or {})
+        response = dict(stored.get("response") or {})
+        response["owner_email_verification_sent"] = result["owner_email_verification_sent"]
+        stored["response"] = response
+        prior.new_values = stored
+        await commit(db)
     return result
 
 

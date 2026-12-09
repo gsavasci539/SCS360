@@ -1,5 +1,12 @@
 # SCS360 çalışma ve devam kaydı
 
+## 9 Aralık 2026 — kurum sahibi e-posta doğrulaması ve süperadmin kurum kapatma (WIP)
+
+- Superadmin `platform/tenants` ve herkese açık kurum kaydı yeni sahibi `email_verified=false` ile oluşturur, tek kullanımlık 8 dakikalık e-posta kodu gönderir; SMTP başarısızsa kurum kaydı korunur ve sahibi parola doğrulamasından sonra kodu yeniden isteyebilir. İlk oturumda kod zorunludur; 5 hatalı deneme sınırı, 45 saniye yeniden gönderim aralığı, 30 dakikalık doğrulama oturumu ve web CSRF/origin denetimleri vardır. Mevcut hesaplar migration `044` ile doğrulanmış kalır.
+- Web, Kotlin Android ve Expo girişleri doğrulama gerektiren yanıtı oturum gibi saklamaz; kod onayından sonra gerçek API profili ve oturum alınır. Mail yanıtı yalnız SMTP kabulünü bildirir, gelen kutusuna teslim kanıtı değildir.
+- Superadmin `DELETE /api/platform/tenants/{id}` yalnız birebir kurum adı ve açık `confirm=true` ile çağrılır. Bu bir **soft delete/erişim kapatma** işlemidir: kurum silinmiş olarak işaretlenir, üyeliği askıya alınır, kurum kullanıcıları pasifleştirilir ve refresh oturumları iptal edilir. Öğrenci, finans ve denetim verileri kalıcı veritabanından silinmez; saklama/imha süreci ayrıca yürütülmelidir. Geri açma/geri alma UI'si yoktur.
+- **Henüz kabul edilmedi:** bu WIP değişiklikleri için test, derleme, canlı SMTP gönderimi, gerçek kullanıcı, Pi/A26/Huawei cihaz kabulü veya Oracle yayını yapılmadı. Canlı sunucu ve kurulu APK'ya dokunulmadı. Sonraki somut iş: geçici DB'de doğrulama/tekrar/tek kullanımlılık ve tenant oturum iptali testleri; web + ayrı native uygulama akışları ve `044` migrasyonunun SQLite/PostgreSQL kontrolü.
+
 <!-- native-library-20261113:start -->
 **13 Kasım: native kütüphane çekirdek katalog/kitap oluşturma/gerçek öğrenciyle ödünç-iade checkpoint'i doğrulandı. Kütüphane ve diğer modüllerin tüm paritesi henüz bitmedi.**
 
