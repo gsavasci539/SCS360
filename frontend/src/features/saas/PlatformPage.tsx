@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { PageHeader, Badge, ErrorState, LoadingState } from "../../components/ui";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { PageHeader, Badge, ErrorState, LoadingState, Modal } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 import { api, apiMessage } from "../../lib/api";
 import { packagePrice } from "../../lib/subscription";
@@ -32,15 +32,14 @@ export function PlatformPage() {
   const [search, setSearch] = useState(""), [page, setPage] = useState(1), [invoicePage, setInvoicePage] = useState(1);
   const [editingPlan, setEditingPlan] = useState<DataRecord | null>(null), [selected, setSelected] = useState<Tenant | null>(null), [receipt, setReceipt] = useState<DataRecord | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<Tenant | null>(null), [deleteName, setDeleteName] = useState("");
-  const deleteConfirmationRef = useRef<HTMLElement>(null);
   const [review, setReview] = useState<DataRecord | null>(null);
   const [requestId, setRequestId] = useState(() => newRequestId()), [clock] = useState(() => inputTime(new Date().toISOString()));
   const { showToast } = useToast(); const refresh = () => setRevision((value) => value + 1);
-  useEffect(() => {
-    if (deleteCandidate && typeof deleteConfirmationRef.current?.scrollIntoView === "function") {
-      deleteConfirmationRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, [deleteCandidate]);
+  const closeDeleteConfirmation = useCallback(() => {
+    if (busy) return;
+    setDeleteCandidate(null);
+    setDeleteName("");
+  }, [busy]);
   useEffect(() => {
     const controller = new AbortController(); setLoading(true);
     Promise.all([api.get("/platform/plans", { signal: controller.signal }), api.get("/platform/summary", { signal: controller.signal }),
@@ -235,12 +234,17 @@ export function PlatformPage() {
     <section className="card card-pad" style={{ marginTop: 18 }} aria-label="Paketler"><h2>Paketler</h2>{!plans.length ? <p>Henüz paket tanımlanmamış.</p> : <div style={{ overflowX: "auto" }}><table className="data-table"><thead><tr><th>Paket</th><th>Sınırlar</th><th>Fiyat</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>{plans.map((plan) => <tr key={plan.id}><td>{text(plan.name)}<br />{text(plan.code)}</td><td>{text(plan.branch_limit)} şube · {text(plan.student_limit)} öğrenci · {text(plan.user_limit)} kullanıcı</td><td>{packagePrice(plan.price, plan.currency)} / {text(plan.period_months)} ay</td><td>{plan.is_active ? "Satışa açık" : "Satışa kapalı"}</td><td><button className="btn btn-secondary" disabled={busy} onClick={() => setEditingPlan(plan)}>Paketi düzenle</button></td></tr>)}</tbody></table></div>}</section>
     <section className="card card-pad" style={{ marginTop: 18 }} aria-label="Kurum üyelikleri"><h2>Kurumlar</h2><label>Kurum ara<input className="filter-select" value={search} disabled={busy} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></label>
       {!tenants.length ? <p>Bu kapsamda kurum yok.</p> : <div style={{ overflowX: "auto" }}><table className="data-table"><thead><tr><th>Kurum</th><th>Üyelik</th><th>Paket / kullanım</th><th>İşlem</th></tr></thead><tbody>{tenants.slice(0, 20).map((row) => <tr key={row.id}><td>{row.name}</td><td><Badge value={row.access.status} /><p>Bitiş: {stamp(row.access.period_end)}</p><p>Ek süre: {stamp(row.access.grace_end)}</p></td><td>{text(row.package?.name) || "Paket tanımlanmamış"}<p>Şube: {row.usage.branch_limit} / {text(row.package?.branch_limit) || "—"} · Öğrenci: {row.usage.student_limit} / {text(row.package?.student_limit) || "—"} · Kullanıcı: {row.usage.user_limit} / {text(row.package?.user_limit) || "—"}</p></td><td><button className="btn btn-primary" disabled={busy} onClick={() => openWorkspace(row)}>Kurum çalışma alanını aç</button><button className="btn btn-secondary" disabled={busy} onClick={() => setSelected(row)}>Üyeliği yönet</button><button className="btn btn-secondary" disabled={busy} onClick={() => toggle(row)}>{row.is_active ? "Kurum hesabını kapat" : "Kurum hesabını aç"}</button><button className="btn btn-danger" disabled={busy} onClick={() => { setDeleteCandidate(row); setDeleteName(""); }}>Kurumu sil</button></td></tr>)}</tbody></table></div>}{pager("Kurum sayfaları", page, tenants.length, setPage)}</section>
-    {deleteCandidate && <section ref={deleteConfirmationRef} id="tenant-delete-confirmation" className="card card-pad" style={{ marginTop: 18, scrollMarginBlock: 24 }} aria-label="Kurum silme onayı" tabIndex={-1}><h2>{deleteCandidate.name} kurumunu sil</h2>
-      <p>Bu işlem kurumun erişimini kapatır, kullanıcı hesaplarını pasifleştirir ve etkin oturumlarını iptal eder. Öğrenci, mali ve denetim kayıtları bu işlemle veritabanından silinmez; saklama ve imha kuralları ayrıca uygulanmalıdır. Ödeme veya iade işlemi yapılmaz.</p>
-      <label>Onaylamak için kurum adını aynen yazın<input className="filter-select" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} aria-describedby="tenant-delete-confirm-help" value={deleteName} disabled={busy} onChange={(event) => setDeleteName(event.target.value)} /></label>
-      <p id="tenant-delete-confirm-help" role="status" aria-live="polite">{deleteName.trim() === deleteCandidate.name ? "Kurum adı eşleşti. Erişimi kapatma işlemini onaylayabilirsiniz." : "Silme düğmesini etkinleştirmek için kurum adını boşluklarıyla birlikte aynen yazın."}</p>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 12 }}><button className="btn btn-secondary" disabled={busy} onClick={() => { setDeleteCandidate(null); setDeleteName(""); }}>Vazgeç</button><button className="btn btn-danger" disabled={busy || deleteName.trim() !== deleteCandidate.name} onClick={() => void deleteTenant(deleteCandidate)}>Kurumu sil ve erişimi kapat</button></div>
-    </section>}
+    <Modal open={Boolean(deleteCandidate)} title={deleteCandidate ? `${deleteCandidate.name} kurumunu sil` : "Kurumu sil"}
+      description="Kurum erişimini kapatma onayı" onClose={closeDeleteConfirmation}
+      actions={<><button className="btn btn-secondary" disabled={busy} onClick={closeDeleteConfirmation}>Vazgeç</button>
+        <button className="btn btn-danger" disabled={busy || !deleteCandidate || deleteName.trim() !== deleteCandidate.name}
+          onClick={() => { if (deleteCandidate) void deleteTenant(deleteCandidate); }}>Kurumu sil ve erişimi kapat</button></>}>
+      {deleteCandidate && <>
+        <p>Bu işlem kurumun erişimini kapatır, kullanıcı hesaplarını pasifleştirir ve etkin oturumlarını iptal eder. Öğrenci, mali ve denetim kayıtları bu işlemle veritabanından silinmez; saklama ve imha kuralları ayrıca uygulanmalıdır. Ödeme veya iade işlemi yapılmaz.</p>
+        <label>Onaylamak için kurum adını aynen yazın<input className="filter-select" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} aria-describedby="tenant-delete-confirm-help" value={deleteName} disabled={busy} onChange={(event) => setDeleteName(event.target.value)} /></label>
+        <p id="tenant-delete-confirm-help" role="status" aria-live="polite">{deleteName.trim() === deleteCandidate.name ? "Kurum adı eşleşti. Erişimi kapatma işlemini onaylayabilirsiniz." : "Silme düğmesini etkinleştirmek için kurum adını boşluklarıyla birlikte aynen yazın."}</p>
+      </>}
+    </Modal>
     {selected && <section className="card card-pad" style={{ marginTop: 18 }}><h2>{selected.name} üyeliği</h2><form aria-label="Kurum üyeliğini düzenle" key={`${selected.id}-${selected.access.period_end}-${text(selected.package?.id)}`} onSubmit={membership}><fieldset disabled={busy} style={group}>
       <label>Üyelik paketi<select className="filter-select" name="plan_id" defaultValue={text(selected.package?.id)} required><option value="">Paket seçin</option>{plans.map((plan) => <option key={plan.id} value={plan.id}>{text(plan.name)} · {packagePrice(plan.price, plan.currency)}</option>)}</select></label>
       <label>Üyelik başlangıcı<input className="filter-select" type="datetime-local" name="period_start" defaultValue={inputTime(selected.period_start) || clock} required /></label><label>Üyelik bitişi<input className="filter-select" type="datetime-local" name="period_end" defaultValue={inputTime(selected.period_end ?? selected.access.period_end)} required /></label>

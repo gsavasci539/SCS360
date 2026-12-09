@@ -958,3 +958,12 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 | Dış kabul | Gerçek posta, PostgreSQL, Android cihaz, canlı yayın | Açık; yalnız localhost testinde çalışıldı |
 | Kaynak push | Authenticator QR UI ve test/dokümantasyon | SCS360 `1c56674361d427cb38a911cf51aaa0637a9e39a1` remote ref doğrulandı; mobil kaynakta değişiklik yok |
 | Yerel e-posta MFA | SMTP 465 / 587 erişim kontrolü | TCP bağlantısı zaman aşımı; OTP gönderilmedi; SMTP çıkış erişimi veya güvenilir relay bekliyor |
+
+### 9 Aralık 2026 — Süperadmin kurum silme popup'ı (WIP)
+
+| Alan | Kontrol | Sonuç / sınır |
+|---|---|---|
+| Frontend onay görünümü | Kurum tablosundan silme düğmesine basınca onay popup'ı | Ortak erişilebilir modal bileşenine taşındı; test/build bu değişiklikte çalıştırılmadı |
+| Silme doğrulaması | Kurum adını mobil otomatik düzeltme kapalıyken yazma | Mevcut ad eşleşmesi, API yanıtı ve liste geri okuma korundu |
+| Etki | Kurum erişimi ve hesapları | Soft-delete; okul/öğrenci, mali ve denetim kayıtları bu işlemle silinmez |
+| Canlı kabul | scs360.com.tr / Oracle | Yapılmadı; kaynak push'u canlı dağıtım değildir |

@@ -1920,3 +1920,10 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - Yerel API süreci `NOTIFICATION_DELIVERY_ENABLED=false` ile başlatıldığı için MFA e-posta kurulumu gönderimden önce kapalıydı. Kullanıcının özel `.env` SMTP ayarlarının değerleri rapora alınmadan kontrol edildi.
 - Bu Windows çalışma ortamından ayarlı sağlayıcıya SMTP 465 ve STARTTLS 587 TCP bağlantıları zaman aşımına uğradı; SMTP kimlik doğrulaması kurulamadı ve OTP iletisi gönderilmedi. E-posta MFA yerel teslim kabulü açık. Authenticator/TOTP yolu etkilenmez.
 - Sonraki adım: SMTP çıkışına izin verilen ağ/host veya kurumun güvenli relay'i üzerinden izole test hesabıyla e-posta teslimini doğrulamak. Canlı API/Oracle'a veya kurulu APK'ya erişilmedi.
+
+### 9 Aralık 2026 — Süperadmin kurum silme popup'ı (WIP)
+
+- Kurum silme onayı, kurumlar tablosunun altına eklenen bölümden ortak, erişilebilir modal popup'a taşındı. Popup arka planı kilitler; Escape/arka plana tıklama/Vazgeç ile kapanır. Mobil klavyede otomatik düzeltmeyi kapatan kurum adı doğrulaması, DELETE isteği ve sunucu yanıtını geri okuma kontrolü korundu.
+- İlgili mevcut Vitest beklentisi sayfa kaydırmasından modal görünürlüğüne uyarlandı. Bu değişiklikte test veya derleme çalıştırılmadı.
+- Değişiklikler SCS360 `codex/source-sync-20261111` dalına normal push edildiğinde SHA ve canlıdan ayrı kabul durumu buraya eklenecek. Canlıya/Oracle'a dokunulmadı.
+- Popup yalnızca kurum erişimini kapatır; okul/öğrenci, mali ve denetim kayıtlarını fiziksel olarak silmez. Saklama/imha ayrı süreçtir.
