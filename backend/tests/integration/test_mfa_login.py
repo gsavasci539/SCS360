@@ -59,7 +59,7 @@ async def test_native_mfa_login_supports_email_or_totp_and_is_single_use(materia
         sent = await client.post("/api/auth/mfa/login/email", json={"challenge_token": challenge["challenge_token"]})
         assert sent.status_code == 200 and sent.json()["data"]["code_sent"] is True
         assert delivered[0][0] == credentials["email"]
-        code = re.search(r"Doğrulama kodunuz: ([0-9]{6})", delivered[0][2]).group(1)
+        code = re.search(r"kodunuz: ([0-9]{6})", delivered[0][2]).group(1)
         verified = await client.post("/api/auth/mfa/login/verify", json={
             "challenge_token": challenge["challenge_token"], "method": "email", "code": code,
         })
@@ -110,7 +110,7 @@ async def test_web_mfa_does_not_issue_cookie_before_factor_and_preserves_remembe
         sent = await client.post("/api/auth/web/mfa/login/email", headers=headers,
                                  json={"challenge_token": challenge["challenge_token"]})
         assert sent.status_code == 200
-        code = re.search(r"Doğrulama kodunuz: ([0-9]{6})", delivered[0]).group(1)
+        code = re.search(r"kodunuz: ([0-9]{6})", delivered[0]).group(1)
         verified = await client.post("/api/auth/web/mfa/login/verify", headers=headers, json={
             "challenge_token": challenge["challenge_token"], "method": "email", "code": code,
         })
@@ -171,7 +171,7 @@ async def test_email_factor_requires_mailbox_confirmation_before_becoming_a_logi
                                     json={"current_password": credentials["password"]})
         assert started.status_code == 200
         assert delivered[0][0] == credentials["email"]
-        code = re.search(r"Doğrulama kodunuz: ([0-9]{6})", delivered[0][1]).group(1)
+        code = re.search(r"kodunuz: ([0-9]{6})", delivered[0][1]).group(1)
         enabled = await client.post("/api/auth/mfa/email/confirm", headers=headers, json={"code": code})
         assert enabled.status_code == 200 and enabled.json()["data"]["email_enabled"] is True
         challenge = (await client.post("/api/auth/login", json=credentials)).json()["data"]
