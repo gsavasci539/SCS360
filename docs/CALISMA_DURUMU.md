@@ -1,5 +1,11 @@
 # SCS360 çalışma ve devam kaydı
 
+## 9 Aralık 2026 — web giriş 500 / Passlib-bcrypt uyumluluğu (WIP)
+
+- Oracle'dan bildirilen web login 500'ünde Alembic `044 (head)` doğrulandı. Backend logu `passlib==1.7.4` tarafından kaldırılmış `bcrypt.__about__` alanına erişim uyarısını ve aynı login isteğinde `AttributeError` kaydetti; kök neden güçlü adaydır, uygulama regresyon testi henüz çalıştırılmadı.
+- Backend bağımlılığı `passlib[bcrypt]==1.9.6` olarak sabitlenecek; mevcut `bcrypt==4.2.1` pini, şifre hash biçimi ve kullanıcı kayıtları değiştirilmiyor. Güncel Passlib changelog'u bcrypt sürüm algılama düzeltmelerini içeriyor.
+- **WIP — canlıya alınmadı:** yalnız kaynak değişikliği; login/legacy hash testi ve izole imaj derlemesi sonraki adım. Oracle, env ve kurulu APK'ya dokunulmadı.
+
 ## 9 Aralık 2026 — kurum sahibi e-posta doğrulaması ve süperadmin kurum kapatma (WIP)
 
 - Superadmin `platform/tenants` ve herkese açık kurum kaydı yeni sahibi `email_verified=false` ile oluşturur, tek kullanımlık 8 dakikalık e-posta kodu gönderir; SMTP başarısızsa kurum kaydı korunur ve sahibi parola doğrulamasından sonra kodu yeniden isteyebilir. İlk oturumda kod zorunludur; 5 hatalı deneme sınırı, 45 saniye yeniden gönderim aralığı, 30 dakikalık doğrulama oturumu ve web CSRF/origin denetimleri vardır. Mevcut hesaplar migration `044` ile doğrulanmış kalır.

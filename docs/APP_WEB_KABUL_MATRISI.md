@@ -1,5 +1,10 @@
 # Web ve Android eşitleme / responsive kabulü
 
+## 9 Aralık 2026 — web login Passlib/bcrypt uyumluluğu (WIP)
+
+- Production logunda Alembic `044 (head)` ve `/api/auth/web/login` için `AttributeError` görüldü; Passlib 1.7.4'ün kaldırılan `bcrypt.__about__` alanına erişim uyarısı eşlik ediyor. Tam traceback güvenlik nedeniyle yok; bu nedenle teşhis güçlü adaydır, henüz testle doğrulanmış değildir.
+- Kaynakta Passlib `1.9.6` sürümüne sabitleniyor; mevcut `bcrypt==4.2.1` ve hash ayarları korunuyor. **Kabul değil:** izole eski bcrypt/bcrypt_sha256 hash doğrulaması, login akışı ve imaj derlemesi çalıştırılmalı. Oracle env/canlı sunucu/kurulu APK değiştirilmedi.
+
 ## 9 Aralık 2026 — owner e-posta doğrulama ve süperadmin kurum silme (WIP)
 
 - Yeni kurum sahibinin e-postası ilk girişten önce doğrulanacak; süresi geçen kod için doğrulama ekranından yeniden istek yapılabilecek. Backend JSON API, web oturum cookie+CSRF ve native token yanıtları ayrıdır; her istemci OTP challenge'ını oturum saymaz. Kod 8 dakika geçerli, tek kullanımlık, beş hatalı deneme sınırına ve rate limit/cooldown'a tabidir.
