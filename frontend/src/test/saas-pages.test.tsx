@@ -9,7 +9,7 @@ import { getHomePath } from "../lib/home";
 import { useAuthStore } from "../stores/auth";
 import type { AuthUser, OrganizationAccess } from "../types/api";
 
-vi.mock("../lib/api", () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() }, apiMessage: () => "İstek tamamlanamadı" }));
+vi.mock("../lib/api", () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() }, apiMessage: () => "İstek tamamlanamadı" }));
 const access: OrganizationAccess = { status: "PAST_DUE", restricted: true, billing_path: "/subscription", warning: "Üyeliğinizi yenileyin", period_end: "2026-10-01T10:00:00Z", grace_end: "2026-10-11T10:00:00Z", days_remaining: 0 };
 const user: AuthUser = { id: "owner", email: "owner@example.com", first_name: "Okul", last_name: "Sahibi", is_super_admin: false, organization_id: "school", roles: [{ id: "owner-role", name: "Sahip", slug: "owner" }], branch_ids: [], permissions: ["users.read"], organization_access: access };
 const plan = { id: "plan", code: "SMALL", name: "Okul Paketi", price: "1200.50", currency: "TRY", branch_limit: 2, student_limit: 50, user_limit: 10, period_months: 1, is_active: true };
@@ -20,6 +20,7 @@ beforeEach(() => {
     : path === "/subscription/plans" || path === "/platform/plans" ? [plan] : path === "/platform/tenants" ? [tenant]
     : path === "/platform/tenants/school/users" ? [{ id: "owner", name: "Okul Sahibi", email: user.email }] : path === "/platform/summary" ? { total_institutions: 1 } : [] } }));
   vi.mocked(api.post).mockResolvedValue({ data: { data: {} } }); vi.mocked(api.put).mockResolvedValue({ data: { data: {} } }); vi.mocked(api.patch).mockResolvedValue({ data: { data: {} } });
+  vi.mocked(api.delete).mockResolvedValue({ data: { data: {} } });
 });
 afterEach(() => { cleanup(); useAuthStore.getState().clearSession(); vi.resetAllMocks(); });
 const open = (page: "platform" | "subscription") => render(<MemoryRouter><ToastProvider>{page === "platform" ? <PlatformPage /> : <SubscriptionPage />}</ToastProvider></MemoryRouter>);
@@ -74,6 +75,39 @@ it("kurum sahibi seçeneği geç yüklenince mevcut ödeme yetkilisini silmez ve
   await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/platform/tenants/school/status", { is_active: false }));
   await screen.findByText("Kurum hesabı kapatıldı");
   expect(api.get).toHaveBeenCalledWith("/platform/tenants", { params: { record_id: "school", limit: 1 } });
+});
+
+it("superadmin kurum adını telefonda otomatik düzeltilmeden onaylayınca erişimi kapatır ve geri okumayla doğrular", async () => {
+  const fallback = vi.mocked(api.get).getMockImplementation()!;
+  let deleted = false;
+  vi.mocked(api.get).mockImplementation(async (path, config) => {
+    if (path === "/platform/tenants" && config?.params && "record_id" in Object(config.params)) {
+      return { data: { success: true, data: deleted ? [] : [tenant] } };
+    }
+    if (path === "/platform/tenants") return { data: { success: true, data: deleted ? [] : [tenant] } };
+    return fallback(path, config);
+  });
+  vi.mocked(api.delete).mockImplementation(async (path, config) => {
+    expect(path).toBe("/platform/tenants/school");
+    expect(config?.data).toEqual({ confirmation_name: "Kabul Okulu", confirm: true });
+    deleted = true;
+    return { data: { success: true, data: { organization_id: "school", status: "DELETED", school_records_retained: true } } };
+  });
+  useAuthStore.setState({ user: { ...user, is_super_admin: true } }); open("platform");
+  await screen.findByText("Kabul Okulu");
+  fireEvent.click(screen.getByRole("button", { name: "Kurumu sil" }));
+  const input = screen.getByLabelText("Onaylamak için kurum adını aynen yazın");
+  expect(input).toHaveAttribute("autocorrect", "off");
+  expect(input).toHaveAttribute("spellcheck", "false");
+  const confirm = screen.getByRole("button", { name: "Kurumu sil ve erişimi kapat" });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(input, { target: { value: "Kabul Okulu " } });
+  expect(confirm).toBeEnabled();
+  fireEvent.click(confirm);
+  await screen.findByText("Kurum erişimi kapatıldı");
+  expect(api.delete).toHaveBeenCalledTimes(1);
+  expect(api.get).toHaveBeenCalledWith("/platform/tenants", { params: { record_id: "school", limit: 1 } });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Kurumu sil" })).not.toBeInTheDocument());
 });
 
 it("paket fiyatı ve limitleri kalıcı katalogda eşleşene kadar formu korur", async () => {

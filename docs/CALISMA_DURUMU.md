@@ -1,5 +1,11 @@
 # SCS360 çalışma ve devam kaydı
 
+## 9 Aralık 2026 — süperadmin kurum kapatma düğmesi mobil yazım düzeltmesi (WIP)
+
+- Mevcut UI/API akışı ikinci adımda kurum adının birebir yazılmasını istiyordu; mobil klavye otomatik düzeltmesi girdiyi değiştirip onay düğmesini sessizce pasif tutabiliyordu. Kurum onay girişinde otomatik düzeltme/büyük harf/denetim kapatıldı ve düğmenin neden etkin olmadığını açıklayan erişilebilir durum metni eklendi.
+- Web akışı testi: `saas-pages.test.tsx` — 6/6 geçti. Backend geçici SQLite testi — doğru olmayan ad 422, tam onay soft-delete, liste dışına alma, üyeliği askıya alma, kullanıcıyı pasifleştirme ve refresh oturumunu iptal etme doğrulandı (1 geçti; yerel PostgreSQL varyantı skip). API yalnız kurum erişimini kapatır; öğrenci/mali/denetim kayıtlarını kalıcı silmez.
+- **WIP — canlıya alınmadı:** kod `codex/source-sync-20261111` dalına normal push ile yayımlandı; Oracle, canlı nginx ve APK'ya dokunulmadı. Sonraki iş: frontend'i kontrollü web yayınıyla güncellemek ve superadmin oturumuyla test kurumunda canlı kabulü doğrulamak. Veri saklama/imha süreci bu düğmeden ayrı kalır.
+
 ## 9 Aralık 2026 — yeni kurum sahibinde e-posta doğrulama login 500 düzeltmesi (WIP)
 
 - Request `a391bc71-2b6a-4837-aea4-3fd521b92e8b` güvenli traceback çerçeveleri hatayı `auth_service.py:143` → `mfa_service.py:115` olarak gösterdi. `_lock_account()` SQLAlchemy `Row` döndürüyor; önceki düzeltme `email_verified` alanını eklemiş fakat yeni doğrulanmamış hesap akışının kullandığı `id` alanını seçmemişti. Kilitli sorgu artık `id` değerini de seçiyor.

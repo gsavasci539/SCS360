@@ -79,6 +79,43 @@ async def test_unverified_owner_web_login_starts_email_verification(platform_cli
     assert delivered and delivered[0][0] == body["owner_email"]
 
 
+async def test_platform_tenant_delete_requires_exact_name_and_revokes_access(platform_client):
+    from app.domain.entities.saas import OrganizationSubscription
+    from app.infrastructure.models.models import RefreshToken, UserStatus
+
+    client, sessions, data = platform_client
+    _, tenant, body = await plan_and_tenant(client, data)
+    async with sessions() as db:
+        owner = await db.scalar(select(User).where(User.email == body["owner_email"]))
+        db.add(RefreshToken(user_id=owner.id, token_hash="isolated-refresh-token-hash",
+            expires_at=datetime.now(UTC) + timedelta(days=1)))
+        await db.commit()
+
+    endpoint = f"/api/platform/tenants/{tenant['organization_id']}"
+    root_headers = headers(data["root"])
+    wrong_name = await client.request("DELETE", endpoint, headers=root_headers,
+        json={"confirmation_name": "Different name", "confirm": True})
+    assert wrong_name.status_code == 422, wrong_name.text
+
+    deleted = await client.request("DELETE", endpoint, headers=root_headers,
+        json={"confirmation_name": body["name"], "confirm": True})
+    assert deleted.status_code == 200, deleted.text
+    result = deleted.json()["data"]
+    assert result["organization_id"] == tenant["organization_id"]
+    assert result["status"] == "DELETED" and result["school_records_retained"] is True
+    assert (await client.get("/api/platform/tenants", headers=root_headers,
+        params={"record_id": tenant["organization_id"], "limit": 1})).json()["data"] == []
+    async with sessions() as db:
+        organization = await db.get(Organization, UUID(tenant["organization_id"]))
+        owner = await db.scalar(select(User).where(User.email == body["owner_email"]))
+        membership = await db.get(OrganizationSubscription, UUID(tenant["organization_id"]))
+        session = await db.scalar(select(RefreshToken).where(RefreshToken.user_id == owner.id))
+        assert organization.deleted_at is not None and organization.is_active is False
+        assert owner.status == UserStatus.PASSIVE
+        assert membership.admin_status == "SUSPENDED"
+        assert session.revoked_at is not None
+
+
 async def test_platform_summary_and_billing_delegate_are_tenant_scoped(platform_client):
     client, sessions, data = platform_client
     plan, tenant, body = await plan_and_tenant(client, data)
