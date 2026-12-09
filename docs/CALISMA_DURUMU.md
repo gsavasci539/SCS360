@@ -1,5 +1,11 @@
 # SCS360 çalışma ve devam kaydı
 
+## 9 Aralık 2026 — güncel login 500 için güvenli hata izi (WIP)
+
+- Oracle çalışma ortamı `passlib=1.9.6`, `bcrypt=4.2.1` olarak doğrulandı; yeni login denemelerinde hâlâ `AttributeError` var (`801cc6aa-7b53-4c1b-908f-b8bb8d28b0f1`, `490cdb3f-6f37-4b34-b9ff-1755e5a1b0d6`, `4f1cb099-38a6-42b0-b88a-218fed8fb474`). Yeni log örneğinde bcrypt `__about__` uyarısı yok; ilk Passlib teşhisi yeterli değildi.
+- Middleware’e yalnız güvenli traceback çerçeveleri (dosya adı, satır, fonksiyon) yazdırma eklendi. Exception metni, kaynak kodu, yerel değişkenler, SQL parametreleri, e-posta/token/parola loglanmaz. Bu, tam hata noktasını tanımlamak içindir; kök neden henüz bilinmiyor.
+- **WIP — canlıya alınmadı:** test/derleme/deploy yapılmadı; Oracle env, sunucu ve kurulu APK değiştirilmedi. Sonraki somut adım: bu gözlem koduyla yayımlanmış adaydan tek yeni login isteği, `request_id` ile eşleşen güvenli `exception_frames`, sonra gerçek kod hatasını düzeltip regresyonu izole doğrulamak.
+
 ## 9 Aralık 2026 — web giriş 500 / Passlib-bcrypt uyumluluğu (WIP)
 
 - Oracle'dan bildirilen web login 500'ünde Alembic `044 (head)` doğrulandı. Backend logu `passlib==1.7.4` tarafından kaldırılmış `bcrypt.__about__` alanına erişim uyarısını ve aynı login isteğinde `AttributeError` kaydetti; kök neden güçlü adaydır, uygulama regresyon testi henüz çalıştırılmadı.
