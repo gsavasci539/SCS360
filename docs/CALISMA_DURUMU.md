@@ -1927,3 +1927,9 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 - İlgili mevcut Vitest beklentisi sayfa kaydırmasından modal görünürlüğüne uyarlandı. Bu değişiklikte test veya derleme çalıştırılmadı.
 - UI kodu SCS360 `codex/source-sync-20261111` dalına normal push edildi: `ea787fe6`; `git ls-remote` ile doğrulandı. Bu dokümantasyon checkpoint'inin ardından beklenen uzak SHA ayrıca kaydedilecek. Canlıya/Oracle'a dokunulmadı.
 - Popup yalnızca kurum erişimini kapatır; okul/öğrenci, mali ve denetim kayıtlarını fiziksel olarak silmez. Saklama/imha ayrı süreçtir.
+
+### 9 Aralık 2026 — Güvenlik ve doğrulama menüsü (WIP)
+
+- Profil menüsündeki “Güvenlik ve doğrulama” etiketi satır kırılmasına dayanıklı hizalandı; menü dar ekran genişliğine uyum sağlıyor. Tıklama, e-posta MFA ve Authenticator ayarlarını ortak erişilebilir modal popup içinde açıyor.
+- Doğrudan `/account-security` rotası korunarak sayfa görünümü de çalışır halde bırakıldı. Değişiklikte test/build çalıştırılmadı; canlıya dağıtım yapılmadı.
+- Kaynak SCS360 `codex/source-sync-20261111` dalına normal push edildi: `5c548e88c2fc3de779a49762178f7e4959689515`; uzak ref aynı SHA ile doğrulandı. Oracle/canlıya dokunulmadı.

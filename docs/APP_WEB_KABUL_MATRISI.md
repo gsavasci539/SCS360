@@ -968,3 +968,13 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 | Etki | Kurum erişimi ve hesapları | Soft-delete; okul/öğrenci, mali ve denetim kayıtları bu işlemle silinmez |
 | Kaynak push | SCS360 `codex/source-sync-20261111` | UI kodu `ea787fe6` normal push edildi; devam kaydı için doküman checkpoint'i sırada |
 | Canlı kabul | scs360.com.tr / Oracle | Yapılmadı; kaynak push'u canlı dağıtım değildir |
+
+### 9 Aralık 2026 — Güvenlik ve doğrulama menüsü (WIP)
+
+| Alan | Kontrol | Sonuç / sınır |
+|---|---|---|
+| Menü etiketi | “Güvenlik ve doğrulama” hizası/dar görünüm | Satır kırılmasına uygun etiket ve dar ekran genişliği uygulandı; test/build çalıştırılmadı |
+| MFA ayarları | Profil menüsünden açılma | E-posta ve Authenticator ayarları erişilebilir modal içinde açılır |
+| Rota uyumluluğu | `/account-security` | Doğrudan sayfa rotası korundu |
+| Kaynak push | SCS360 `codex/source-sync-20261111` | `5c548e88c2fc3de779a49762178f7e4959689515`, uzak ref doğrulandı |
+| Canlı kabul | scs360.com.tr / Oracle | Yapılmadı; kaynak push'u canlı dağıtım değildir |
