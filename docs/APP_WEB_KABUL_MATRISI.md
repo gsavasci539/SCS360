@@ -966,4 +966,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 | Frontend onay görünümü | Kurum tablosundan silme düğmesine basınca onay popup'ı | Ortak erişilebilir modal bileşenine taşındı; test/build bu değişiklikte çalıştırılmadı |
 | Silme doğrulaması | Kurum adını mobil otomatik düzeltme kapalıyken yazma | Mevcut ad eşleşmesi, API yanıtı ve liste geri okuma korundu |
 | Etki | Kurum erişimi ve hesapları | Soft-delete; okul/öğrenci, mali ve denetim kayıtları bu işlemle silinmez |
+| Kaynak push | SCS360 `codex/source-sync-20261111` | UI kodu `ea787fe6` normal push edildi; devam kaydı için doküman checkpoint'i sırada |
 | Canlı kabul | scs360.com.tr / Oracle | Yapılmadı; kaynak push'u canlı dağıtım değildir |

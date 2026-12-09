@@ -1925,5 +1925,5 @@ Birincil kullanım penceresi %100. Sonraki izinli iç iş Web üretim derlemesin
 
 - Kurum silme onayı, kurumlar tablosunun altına eklenen bölümden ortak, erişilebilir modal popup'a taşındı. Popup arka planı kilitler; Escape/arka plana tıklama/Vazgeç ile kapanır. Mobil klavyede otomatik düzeltmeyi kapatan kurum adı doğrulaması, DELETE isteği ve sunucu yanıtını geri okuma kontrolü korundu.
 - İlgili mevcut Vitest beklentisi sayfa kaydırmasından modal görünürlüğüne uyarlandı. Bu değişiklikte test veya derleme çalıştırılmadı.
-- Değişiklikler SCS360 `codex/source-sync-20261111` dalına normal push edildiğinde SHA ve canlıdan ayrı kabul durumu buraya eklenecek. Canlıya/Oracle'a dokunulmadı.
+- UI kodu SCS360 `codex/source-sync-20261111` dalına normal push edildi: `ea787fe6`; `git ls-remote` ile doğrulandı. Bu dokümantasyon checkpoint'inin ardından beklenen uzak SHA ayrıca kaydedilecek. Canlıya/Oracle'a dokunulmadı.
 - Popup yalnızca kurum erişimini kapatır; okul/öğrenci, mali ve denetim kayıtlarını fiziksel olarak silmez. Saklama/imha ayrı süreçtir.
