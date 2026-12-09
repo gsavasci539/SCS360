@@ -1,5 +1,11 @@
 # SCS360 çalışma ve devam kaydı
 
+## 9 Aralık 2026 — yeni kurum sahibinde e-posta doğrulama login 500 düzeltmesi (WIP)
+
+- Request `a391bc71-2b6a-4837-aea4-3fd521b92e8b` güvenli traceback çerçeveleri hatayı `auth_service.py:143` → `mfa_service.py:115` olarak gösterdi. `_lock_account()` SQLAlchemy `Row` döndürüyor; önceki düzeltme `email_verified` alanını eklemiş fakat yeni doğrulanmamış hesap akışının kullandığı `id` alanını seçmemişti. Kilitli sorgu artık `id` değerini de seçiyor.
+- İzole geçici SQLite ve SMTP sahte sağlayıcısıyla yeni kurum sahibinin web giriş testi geçti: 200 doğrulama challenge'ı, kod sağlayıcıya doğru alıcıyla verildi, erişim/yenileme oturumu veya auth çerezi üretilmedi. Komut: `python -m pytest -q tests/integration/test_saas_platform.py::test_unverified_owner_web_login_starts_email_verification` — 1 passed, 1 PostgreSQL varyantı skip. İlk deneme CORS test fixture ayarı eksik olduğu için 403 verdi; fixture düzeltildikten sonraki koşu geçti.
+- **WIP — canlı kabul/deploy değil:** Oracle, `.env`, dış nginx ve APK'ya dokunulmadı. İzole kaynak commit/push henüz yapılmadı. Sıradaki somut iş `git diff --check` ve yayın kapsamı kontrolünden sonra backend/web düzeltmesini `codex/source-sync-20261111` dalına normal push etmek; kullanıcı için yeni Oracle betiği yalnız bu kaynak SHA'sına sabitlenerek hazırlanabilir. Kullanıcı deploy edene kadar gerçek e-posta teslimi ve web giriş kabulü doğrulanmış sayılmaz.
+
 ## 9 Aralık 2026 — güncel login 500 için güvenli hata izi (WIP)
 
 - Oracle çalışma ortamı `passlib=1.9.6`, `bcrypt=4.2.1` olarak doğrulandı; yeni login denemelerinde hâlâ `AttributeError` var (`801cc6aa-7b53-4c1b-908f-b8bb8d28b0f1`, `490cdb3f-6f37-4b34-b9ff-1755e5a1b0d6`, `4f1cb099-38a6-42b0-b88a-218fed8fb474`). Yeni log örneğinde bcrypt `__about__` uyarısı yok; ilk Passlib teşhisi yeterli değildi.

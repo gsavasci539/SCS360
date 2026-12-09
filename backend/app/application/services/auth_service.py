@@ -47,7 +47,9 @@ class AuthService:
             # SQLite lacks SELECT FOR UPDATE. Acquire its write lock before changing credentials.
             await self.db.execute(update(account).where(*identity).values(id=account.c.id))
         row = (await self.db.execute(
-            select(account.c.email, account.c.password_hash, account.c.email_verified).where(*identity).with_for_update()
+            select(account.c.id, account.c.email, account.c.password_hash, account.c.email_verified)
+            .where(*identity)
+            .with_for_update()
         )).one_or_none()
         if row is None:
             raise UnauthorizedException("Hesap aktif değil")

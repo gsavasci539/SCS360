@@ -48,6 +48,37 @@ async def test_only_platform_can_provision_and_retries_do_not_duplicate_school_o
     assert login.status_code == 200 and login.json()["data"]["user"]["organization_access"]["status"] == "ACTIVE", login.text
 
 
+async def test_unverified_owner_web_login_starts_email_verification(platform_client, monkeypatch):
+    from app.core.middleware import settings as middleware_settings
+    from app.core.web_session import settings as web_session_settings
+    from app.infrastructure.notifications.base import ProviderResult
+    from app.infrastructure.notifications.email_provider import SmtpEmailProvider
+
+    client, _, data = platform_client
+    _, _, body = await plan_and_tenant(client, data)
+    delivered = []
+
+    async def fake_send(self, recipient, subject, message):
+        delivered.append((recipient, subject, message))
+        return ProviderResult(success=True, message="isolated provider accepted")
+
+    monkeypatch.setattr(SmtpEmailProvider, "send_security_code", fake_send)
+    monkeypatch.setattr(web_session_settings, "CORS_ORIGINS", "http://test")
+    monkeypatch.setattr(middleware_settings, "CORS_ORIGINS", "http://test")
+    login = await client.post("/api/auth/web/login", headers={"Origin": "http://test"}, json={
+        "email": body["owner_email"], "password": body["owner_password"],
+    })
+
+    assert login.status_code == 200, login.text
+    response_data = login.json()["data"]
+    assert response_data["email_verification_required"] is True
+    assert response_data["code_sent"] is True
+    assert "access_token" not in response_data and "refresh_token" not in response_data
+    assert not any(value.startswith("scs360_access=") or value.startswith("scs360_refresh=")
+                   for value in login.headers.get_list("set-cookie"))
+    assert delivered and delivered[0][0] == body["owner_email"]
+
+
 async def test_platform_summary_and_billing_delegate_are_tenant_scoped(platform_client):
     client, sessions, data = platform_client
     plan, tenant, body = await plan_and_tenant(client, data)
