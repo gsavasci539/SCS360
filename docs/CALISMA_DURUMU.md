@@ -1,5 +1,11 @@
 # SCS360 çalışma ve devam kaydı
 
+## 9 Aralık 2026 — kurum kapatma onay panelini görünür alana getir (WIP)
+
+- Kullanıcının “silme hâlâ olmuyor” geri bildirimi sonrası frontend akışı yeniden incelendi. İlk onay tıklaması paneli uzun kurum listesinin en altına açıyordu; mobil ekranda panel görünür alana kaymadığı için tıklama etkisiz sanılabiliyordu. Panel artık açılışta ekrana kaydırılıyor ve mobil otomatik düzeltme kapalı kalıyor. Bu, erişim kapatma akışını iyileştirir; kalıcı veri silme yapmaz.
+- `frontend/src/test/saas-pages.test.tsx`: 6/6 geçti; panelin görünür alana kayması, exact-name onayı, API çağrısı ve başarılı geri okuma test edildi. Backend geçici SQLite deletion testi önceki checkpoint'te geçti; backend kaynağı bu frontend değişikliğinde değişmedi.
+- **WIP — canlıya alınmadı:** SCS360 `codex/source-sync-20261111` dalına push sonrası son SHA ayrıca kaydedilecek. Oracle'a veya kurulu APK'ya dokunulmadı. Sonraki adım: bu frontend SHA'sını kontrollü yayınla dağıtıp superadmin sayfasında mobil ekranda panelin görünür olmasını doğrulamak. Kurum silme endpointi soft-delete/erişim kapatma uygular; öğrenci, mali ve denetim kayıtları ayrıca saklama-imha sürecine tabidir.
+
 ## 9 Aralık 2026 — süperadmin kurum kapatma düğmesi mobil yazım düzeltmesi (WIP)
 
 - Mevcut UI/API akışı ikinci adımda kurum adının birebir yazılmasını istiyordu; mobil klavye otomatik düzeltmesi girdiyi değiştirip onay düğmesini sessizce pasif tutabiliyordu. Kurum onay girişinde otomatik düzeltme/büyük harf/denetim kapatıldı ve düğmenin neden etkin olmadığını açıklayan erişilebilir durum metni eklendi.

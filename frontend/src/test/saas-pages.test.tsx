@@ -14,6 +14,7 @@ const access: OrganizationAccess = { status: "PAST_DUE", restricted: true, billi
 const user: AuthUser = { id: "owner", email: "owner@example.com", first_name: "Okul", last_name: "Sahibi", is_super_admin: false, organization_id: "school", roles: [{ id: "owner-role", name: "Sahip", slug: "owner" }], branch_ids: [], permissions: ["users.read"], organization_access: access };
 const plan = { id: "plan", code: "SMALL", name: "Okul Paketi", price: "1200.50", currency: "TRY", branch_limit: 2, student_limit: 50, user_limit: 10, period_months: 1, is_active: true };
 const tenant = { id: "school", name: "Kabul Okulu", is_active: true, access, package: plan, usage: { branch_limit: 1, student_limit: 4, user_limit: 2 }, owner_user_id: "owner", period_start: "2026-09-01T10:00:00Z" };
+const nativeScrollIntoView = HTMLElement.prototype.scrollIntoView;
 beforeEach(() => {
   useAuthStore.setState({ user, accessToken: "access", refreshToken: "refresh" });
   vi.mocked(api.get).mockImplementation(async (path) => ({ data: { data: path === "/subscription/access" ? { access, can_manage: true, package: plan, usage: tenant.usage, online_payment_available: false }
@@ -22,7 +23,11 @@ beforeEach(() => {
   vi.mocked(api.post).mockResolvedValue({ data: { data: {} } }); vi.mocked(api.put).mockResolvedValue({ data: { data: {} } }); vi.mocked(api.patch).mockResolvedValue({ data: { data: {} } });
   vi.mocked(api.delete).mockResolvedValue({ data: { data: {} } });
 });
-afterEach(() => { cleanup(); useAuthStore.getState().clearSession(); vi.resetAllMocks(); });
+afterEach(() => {
+  cleanup(); useAuthStore.getState().clearSession(); vi.resetAllMocks();
+  if (nativeScrollIntoView) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: nativeScrollIntoView });
+  else delete (HTMLElement.prototype as unknown as { scrollIntoView?: (options?: ScrollIntoViewOptions) => void }).scrollIntoView;
+});
 const open = (page: "platform" | "subscription") => render(<MemoryRouter><ToastProvider>{page === "platform" ? <PlatformPage /> : <SubscriptionPage />}</ToastProvider></MemoryRouter>);
 
 it("öğretmen ve veli ödeme ekranında kurum faturalarını veya fiyatlarını istemez", async () => {
@@ -78,6 +83,8 @@ it("kurum sahibi seçeneği geç yüklenince mevcut ödeme yetkilisini silmez ve
 });
 
 it("superadmin kurum adını telefonda otomatik düzeltilmeden onaylayınca erişimi kapatır ve geri okumayla doğrular", async () => {
+  const scrollConfirmation = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scrollConfirmation });
   const fallback = vi.mocked(api.get).getMockImplementation()!;
   let deleted = false;
   vi.mocked(api.get).mockImplementation(async (path, config) => {
@@ -96,6 +103,8 @@ it("superadmin kurum adını telefonda otomatik düzeltilmeden onaylayınca eri�
   useAuthStore.setState({ user: { ...user, is_super_admin: true } }); open("platform");
   await screen.findByText("Kabul Okulu");
   fireEvent.click(screen.getByRole("button", { name: "Kurumu sil" }));
+  await waitFor(() => expect(scrollConfirmation).toHaveBeenCalledWith({ behavior: "smooth", block: "center" }));
+  expect(screen.getByRole("region", { name: "Kurum silme onayı" })).toHaveAttribute("id", "tenant-delete-confirmation");
   const input = screen.getByLabelText("Onaylamak için kurum adını aynen yazın");
   expect(input).toHaveAttribute("autocorrect", "off");
   expect(input).toHaveAttribute("spellcheck", "false");
