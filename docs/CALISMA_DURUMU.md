@@ -6,6 +6,12 @@
 - Middleware’e yalnız güvenli traceback çerçeveleri (dosya adı, satır, fonksiyon) yazdırma eklendi. Exception metni, kaynak kodu, yerel değişkenler, SQL parametreleri, e-posta/token/parola loglanmaz. Bu, tam hata noktasını tanımlamak içindir; kök neden henüz bilinmiyor.
 - **WIP — canlıya alınmadı:** test/derleme/deploy yapılmadı; Oracle env, sunucu ve kurulu APK değiştirilmedi. Sonraki somut adım: bu gözlem koduyla yayımlanmış adaydan tek yeni login isteği, `request_id` ile eşleşen güvenli `exception_frames`, sonra gerçek kod hatasını düzeltip regresyonu izole doğrulamak.
 
+## 9 Aralık 2026 — login 500 kök neden düzeltmesi (WIP)
+
+- Request `d3a0326b-4d95-4688-a30b-c151d578c68d` güvenli frame'leri hatayı `auth_service.py:142`'ye indirdi. `_lock_account()` yalnız `email` ve `password_hash` seçerken login `saved.email_verified` okuyordu; SQLAlchemy `Row` içinde olmayan alan `AttributeError` veriyordu.
+- Kilitli sorguya `email_verified` eklendi. Web owner email verification flag'i artık sorgu sonucunda mevcut olur; eski login/MFA yolu aynı sorgu satırını kullanabilir.
+- **WIP — kabul değil:** kaynak `git diff --check` dışında çalıştırılmadı; regression/build/Oracle yayını yok. Sonraki iş geçici DB ile verified/unverified login, MFA ve legacy hash doğrulaması; sonra checksum-guard'lı Oracle betiği kullanıcıya verilir. Canlıya/env/APK'ya dokunulmadı.
+
 ## 9 Aralık 2026 — web giriş 500 / Passlib-bcrypt uyumluluğu (WIP)
 
 - Oracle'dan bildirilen web login 500'ünde Alembic `044 (head)` doğrulandı. Backend logu `passlib==1.7.4` tarafından kaldırılmış `bcrypt.__about__` alanına erişim uyarısını ve aynı login isteğinde `AttributeError` kaydetti; kök neden güçlü adaydır, uygulama regresyon testi henüz çalıştırılmadı.

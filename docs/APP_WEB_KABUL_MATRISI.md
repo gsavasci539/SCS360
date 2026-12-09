@@ -6,6 +6,11 @@
 - Backend generic hata logu artık exception mesajı/traceback içeriği/yerel değişkenler yerine son güvenli frame'leri (dosya basename'i, satır, fonksiyon) kaydediyor. Bu değişiklik üretime henüz alınmadı.
 - **WIP — kabul değil:** yeni kod derlenmedi/test edilmedi/dağıtılmadı. Canlıya yalnız bir sonraki kontrollü gözlem betiği kullanıcı tarafından uygulandıktan sonra gerçek frame bulunduğunda düzeltme yapılacak.
 
+## 9 Aralık 2026 — `/auth/web/login` AttributeError düzeltmesi (WIP)
+
+- Güvenli frame `auth_service.py:142`'yi gösterdi: login, `_lock_account()` dönüşündeki SQLAlchemy `Row.email_verified` alanını okuyor; sorgu yalnız `email` ve `password_hash` seçiyordu. Sorgu seçimine `email_verified` eklendi.
+- **Kabul değil:** hedefli DB/API regression ve backend image build çalıştırılmadı; canlı deploy yapılmadı. Yeni sürümde request başına login, owner OTP ve MFA dalları izole doğrulanmalı. Canlıdaki 500'ün düzeldiği henüz doğrulanmadı.
+
 ## 9 Aralık 2026 — web login Passlib/bcrypt uyumluluğu (WIP)
 
 - Production logunda Alembic `044 (head)` ve `/api/auth/web/login` için `AttributeError` görüldü; Passlib 1.7.4'ün kaldırılan `bcrypt.__about__` alanına erişim uyarısı eşlik ediyor. Tam traceback güvenlik nedeniyle yok; bu nedenle teşhis güçlü adaydır, henüz testle doğrulanmış değildir.
